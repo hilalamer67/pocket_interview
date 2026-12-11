@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:pocket_interview/app.dart';
 
+import 'test_data.dart';
+
 void main() {
   testWidgets('walks the interview flow S1 → S2 → S3 → S4 → S5 → S6 → S2', (
     tester,
@@ -19,7 +21,12 @@ void main() {
     await tester.tap(find.text('ראיון חדש'));
     await tester.pumpAndSettle();
 
-    // S3 → S4 → S5 → S6
+    // S3 → S4 → S5 → S6 (the generator's short delay is fake time here)
+    await tester.enterText(
+      find.byKey(const Key('jobAdField')),
+      TestData.flutterAdHe,
+    );
+    await tester.pump();
     await tester.tap(find.text('צור ראיון'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('שלח לניתוח'));

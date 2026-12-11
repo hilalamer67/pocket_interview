@@ -1,32 +1,253 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
+import '../../models/interview_settings.dart';
+import '../../services/local_question_generator.dart';
+import '../../services/question_generator.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/responsive_body.dart';
-import '../../widgets/screen_placeholder.dart';
 
-/// S3 – interview setup: build an interview tailored to a job ad.
-class InterviewSetupScreen extends StatelessWidget {
-  const InterviewSetupScreen({super.key});
+/// S3 – interview setup (feature 1: FR-2, FR-3, FR-4).
+///
+/// The user pastes a job ad, picks type, number of questions and language,
+/// and an interview is built and opened on S4.
+class InterviewSetupScreen extends StatefulWidget {
+  const InterviewSetupScreen({super.key, this.generator});
+
+  /// Injected in tests; the app uses [LocalQuestionGenerator].
+  final QuestionGenerator? generator;
+
+  @override
+  State<InterviewSetupScreen> createState() => _InterviewSetupScreenState();
+}
+
+class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
+  final _adController = TextEditingController();
+  late final QuestionGenerator _generator =
+      widget.generator ?? LocalQuestionGenerator();
+
+  InterviewType _type = InterviewType.mixed;
+  int _questionCount = InterviewSettings.defaultQuestionCount;
+  InterviewLanguage _language = InterviewLanguage.he;
+
+  /// Locks "צור ראיון" after the first tap (PRD section 09: one request only).
+  bool _isGenerating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Rebuild on every keystroke so the button and the hint stay current.
+    _adController.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _adController.dispose();
+    super.dispose();
+  }
+
+  bool get _canCreate =>
+      !_isGenerating && InterviewSettings.isValidAdLength(_adController.text);
+
+  /// Explains why the button is disabled, or null when the ad is long enough.
+  String? get _lengthHint {
+    final missing =
+        InterviewSettings.minAdLength - _adController.text.trim().length;
+    if (missing <= 0) return null;
+    return 'יש להדביק לפחות ${InterviewSettings.minAdLength} תווים (חסרים $missing)';
+  }
+
+  Future<void> _pasteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (!mounted) return;
+    if (text.isEmpty) {
+      _showMessage('אין טקסט בלוח');
+      return;
+    }
+    // maxLength only limits typing, so cut pasted text here as well.
+    _adController.text = text.length > InterviewSettings.maxAdLength
+        ? text.substring(0, InterviewSettings.maxAdLength)
+        : text;
+  }
+
+  Future<void> _createInterview({bool forceGeneral = false}) async {
+    if (!forceGeneral && !_canCreate) return;
+    setState(() => _isGenerating = true);
+    final settings = InterviewSettings(
+      jobAdText: _adController.text,
+      type: _type,
+      questionCount: _questionCount,
+      language: _language,
+    );
+    try {
+      final result = await _generator.generate(
+        settings,
+        forceGeneral: forceGeneral,
+      );
+      if (!mounted) return;
+      if (!result.jobDetected) {
+        setState(() => _isGenerating = false);
+        await _offerGeneralInterview();
+        return;
+      }
+      setState(() => _isGenerating = false);
+      await Navigator.pushNamed(
+        context,
+        AppRoutes.interview,
+        arguments: result.interview,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isGenerating = false);
+      _showMessage('לא הצלחנו ליצור ראיון. נסו שוב.');
+    }
+  }
+
+  /// PRD section 09: text that is not a job ad → offer a general interview.
+  Future<void> _offerGeneralInterview() async {
+    final startGeneral = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.help_outline),
+        title: const Text('לא זיהינו מודעת דרושים'),
+        content: const Text(
+          'הטקסט לא נראה כמו מודעת דרושים. אפשר לתקן אותו, '
+          'או להתחיל ראיון כללי עם שאלות שמתאימות לכל משרה.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('לתקן את הטקסט'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('ראיון כללי'),
+          ),
+        ],
+      ),
+    );
+    if (startGeneral == true && mounted) {
+      await _createInterview(forceGeneral: true);
+    }
+  }
+
+  void _showMessage(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('ראיון חדש')),
       body: ResponsiveBody(
-        bottom: PrimaryButton(
-          label: 'צור ראיון',
-          onPressed: () => Navigator.pushNamed(context, AppRoutes.interview),
-        ),
-        children: const [
-          ScreenPlaceholder(
-            icon: Icons.content_paste_rounded,
-            title: 'הגדרת ראיון',
-            description:
-                'כאן מדביקים את מודעת הדרושים ובוחרים סוג ראיון, '
-                'מספר שאלות ושפה.',
-            requirements: ['FR-2', 'FR-3', 'FR-4'],
+        bottom: _isGenerating
+            ? const _GeneratingIndicator()
+            : PrimaryButton(
+                label: 'צור ראיון',
+                icon: Icons.auto_awesome,
+                onPressed: _canCreate ? _createInterview : null,
+              ),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'מודעת הדרושים',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _isGenerating ? null : _pasteFromClipboard,
+                icon: const Icon(Icons.content_paste),
+                label: const Text('הדבקה'),
+              ),
+            ],
           ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('jobAdField'),
+            controller: _adController,
+            enabled: !_isGenerating,
+            minLines: 6,
+            maxLines: 12,
+            maxLength: InterviewSettings.maxAdLength,
+            keyboardType: TextInputType.multiline,
+            decoration: InputDecoration(
+              hintText: 'הדביקו כאן את הטקסט של מודעת הדרושים…',
+              helperText: _lengthHint,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('סוג ראיון', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          SegmentedButton<InterviewType>(
+            segments: [
+              for (final type in InterviewType.values)
+                ButtonSegment(value: type, label: Text(type.label)),
+            ],
+            selected: {_type},
+            onSelectionChanged: _isGenerating
+                ? null
+                : (selection) => setState(() => _type = selection.first),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'מספר שאלות: $_questionCount',
+            style: theme.textTheme.titleMedium,
+          ),
+          Slider(
+            value: _questionCount.toDouble(),
+            min: InterviewSettings.minQuestions.toDouble(),
+            max: InterviewSettings.maxQuestions.toDouble(),
+            divisions:
+                InterviewSettings.maxQuestions - InterviewSettings.minQuestions,
+            label: '$_questionCount',
+            onChanged: _isGenerating
+                ? null
+                : (value) => setState(() => _questionCount = value.round()),
+          ),
+          const SizedBox(height: 8),
+          Text('שפת הראיון', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          SegmentedButton<InterviewLanguage>(
+            segments: [
+              for (final language in InterviewLanguage.values)
+                ButtonSegment(value: language, label: Text(language.label)),
+            ],
+            selected: {_language},
+            onSelectionChanged: _isGenerating
+                ? null
+                : (selection) => setState(() => _language = selection.first),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Replaces the main button while the interview is being built (F1-7).
+class _GeneratingIndicator extends StatelessWidget {
+  const _GeneratingIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      height: 52,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
+          SizedBox(width: 12),
+          Text('בונה את הראיון…'),
         ],
       ),
     );
