@@ -2,10 +2,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:pocket_interview/app.dart';
+import 'package:pocket_interview/services/auth_service.dart';
 import 'package:pocket_interview/services/interview_repository.dart';
 import 'package:pocket_interview/widgets/interview_tile.dart';
 
+import 'fake_auth.dart';
 import 'test_data.dart';
+
+/// The app with a user already signed in (feature 6), so it opens on home.
+Widget signedInApp() => PocketInterviewApp(
+  auth: FakeAuthService(
+    signedIn: const AppUser(id: 'u1', email: 'sama@example.com'),
+  ),
+  repositoryFor: (_) => InMemoryInterviewRepository(),
+);
 
 /// Types a good answer on S4 and sends it; ends on S5.
 Future<void> answer(WidgetTester tester) async {
@@ -18,20 +28,14 @@ Future<void> answer(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('walks the interview flow S1 → S2 → S3 → S4 → S5 → S6 → S2', (
+  testWidgets('walks the interview flow S2 → S3 → S4 → S5 → S6 → S2', (
     tester,
   ) async {
     // A tall phone screen, so S4's answer field is built without scrolling.
     tester.view.physicalSize = const Size(420, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      PocketInterviewApp(repository: InMemoryInterviewRepository()),
-    );
-
-    // S1 welcome
-    expect(find.text('ראיון בכיס'), findsOneWidget);
-    await tester.tap(find.text('בואו נתחיל'));
+    await tester.pumpWidget(signedInApp());
     await tester.pumpAndSettle();
 
     // S2 home
@@ -74,10 +78,7 @@ void main() {
   testWidgets('bottom navigation switches between home, history and profile', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      PocketInterviewApp(repository: InMemoryInterviewRepository()),
-    );
-    await tester.tap(find.text('בואו נתחיל'));
+    await tester.pumpWidget(signedInApp());
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.history));
@@ -94,9 +95,12 @@ void main() {
 
   testWidgets('app is laid out right-to-left', (tester) async {
     await tester.pumpWidget(
-      PocketInterviewApp(repository: InMemoryInterviewRepository()),
+      PocketInterviewApp(
+        auth: FakeAuthService(),
+        repositoryFor: (_) => InMemoryInterviewRepository(),
+      ),
     );
-    final context = tester.element(find.text('בואו נתחיל'));
+    final context = tester.element(find.text('שכחתי סיסמה'));
     expect(Directionality.of(context), TextDirection.rtl);
   });
 }

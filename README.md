@@ -23,6 +23,7 @@
 | 2 | מענה בהקלדה ומשוב לתשובה | FR-7, FR-8, FR-17 | S4, S5 | Hilal Adam | [F2](docs/features/F2-answer-feedback.md) |
 | 3 | סיכום, שמירה והיסטוריה | FR-9, FR-10, FR-11, FR-14, FR-15 | S2, S6, S7, S8 | Hilal Adam | [F3](docs/features/F3-summary-history.md) |
 | 4 | מענה בקול עם תמלול | FR-5, FR-6, NFR-5, NFR-6 | S4 | Hilal Adam | [F4](docs/features/F4-voice-answer.md) |
+| 6 | הרשמה, התחברות ושמירה בחשבון | FR-1, FR-10, FR-11, NFR-3, NFR-4 | S1, S8 | Hilal Adam | [F6](docs/features/F6-auth-account.md) |
 
 ## הרצה
 
@@ -50,14 +51,15 @@ lib/
 ├── main.dart                  נקודת הכניסה
 ├── app.dart                   MaterialApp: ערכת עיצוב, עברית RTL, routes
 ├── core/
+│   ├── config/                כתובת Supabase והמפתח הציבורי
 │   ├── routes/app_routes.dart שמות ה-routes של המסכים
 │   ├── theme/app_theme.dart   צבעים, טקסט וכפתורים (כפתור 48×48 לפחות)
 │   └── utils/                 עיצוב תאריכים ומספרים
 ├── models/        ראיון, שאלה, תשובה, משוב, מצב ראיון, ראיון שהסתיים
-├── services/      יצירת שאלות, ניתוח תשובות, בניית סיכום, שמירה על המכשיר, זיהוי דיבור
-├── state/         HistoryStore: הראיונות השמורים, משותף לכל המסכים
+├── services/      יצירת שאלות, ניתוח תשובות, בניית סיכום, שמירה בחשבון ועל המכשיר, התחברות, זיהוי דיבור
+├── state/         Session (מי מחובר) ו-HistoryStore (הראיונות), משותפים לכל המסכים
 ├── screens/
-│   ├── welcome/   S1 פתיחה
+│   ├── welcome/   S1 פתיחה, התחברות והרשמה
 │   ├── shell/     ניווט תחתון: בית / היסטוריה / פרופיל
 │   ├── home/      S2 בית
 │   ├── setup/     S3 הגדרת ראיון
@@ -69,13 +71,16 @@ lib/
 └── widgets/       רכיבים משותפים
 test/              בדיקות יחידה ו-widget
 docs/              PRD ומסמכי פיצ'רים
+supabase/          הגדרות השרת: טבלאות והרשאות (migrations)
 ```
 
 > הערה: ב-Flutter 3.50 ה-widgets של Material מיובאים מ-`package:material_ui/material_ui.dart` (במקום `package:flutter/material.dart`).
 
 ## אבטחה
 
-אין במאגר מפתחות API או סיסמאות. כל מה שנמצא ב-`lib/` מגיע לכל משתמש, ולכן מפתחות לשירותי AI יישמרו רק בצד השרת. קובצי `.env` חסומים ב-`.gitignore`.
+אין במאגר מפתחות API או סיסמאות. כל מה שנמצא ב-`lib/` מגיע לכל משתמש, ולכן מפתחות לשירותי AI נשמרים רק בצד השרת, כ-secrets של Supabase. קובצי `.env` חסומים ב-`.gitignore`.
+
+ב-`lib/core/config/supabase_config.dart` נמצאים רק כתובת הפרויקט והמפתח הציבורי (publishable). הם ציבוריים מטבעם: הגישה לנתונים מוגבלת בשרת בהרשאות ברמת שורה (RLS), כך שכל משתמש קורא וכותב רק את הראיונות שלו.
 
 ## שימוש בכלי AI
 

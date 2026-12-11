@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'history_store.dart';
+import 'session.dart';
 
 /// Gives every screen the app's [HistoryStore] and rebuilds the screens
 /// that read it when it changes.
@@ -8,8 +9,19 @@ class AppScope extends InheritedNotifier<HistoryStore> {
   const AppScope({
     super.key,
     required HistoryStore history,
+    this.session,
     required super.child,
   }) : super(notifier: history);
+
+  /// The signed-in account (feature 6). Null in tests of single screens.
+  final Session? session;
+
+  /// The session, without listening (S1 and S8 listen to it themselves).
+  static Session sessionOf(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<AppScope>();
+    assert(scope?.session != null, 'No Session in AppScope');
+    return scope!.session!;
+  }
 
   /// The store, and a rebuild of [context] whenever it changes.
   static HistoryStore historyOf(BuildContext context) {

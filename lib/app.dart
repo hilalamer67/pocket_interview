@@ -8,36 +8,90 @@ import 'screens/setup/interview_setup_screen.dart';
 import 'screens/shell/home_shell.dart';
 import 'screens/summary/summary_screen.dart';
 import 'screens/welcome/welcome_screen.dart';
+import 'screens/welcome/new_password_dialog.dart';
+import 'services/auth_service.dart';
+import 'services/cloud_interview_repository.dart';
 import 'services/interview_repository.dart';
-import 'services/prefs_interview_repository.dart';
 import 'state/app_scope.dart';
 import 'state/history_store.dart';
+import 'state/session.dart';
 
 /// Root widget: theme, Hebrew RTL locale and the named routes of screens S1–S8.
 class PocketInterviewApp extends StatefulWidget {
-  const PocketInterviewApp({super.key, this.repository});
+  const PocketInterviewApp({super.key, this.auth, this.repositoryFor});
 
-  /// Injected in tests; the app saves on the device (feature 3).
-  final InterviewRepository? repository;
+  /// Injected in tests; the app signs in with Supabase (feature 6).
+  final AuthService? auth;
+
+  /// Where a user's interviews are kept. Injected in tests; the app keeps
+  /// them in the user's account with a copy on the device.
+  final InterviewRepository Function(AppUser user)? repositoryFor;
 
   @override
   State<PocketInterviewApp> createState() => _PocketInterviewAppState();
 }
 
 class _PocketInterviewAppState extends State<PocketInterviewApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
   late final HistoryStore _history = HistoryStore(
-    widget.repository ?? PrefsInterviewRepository(),
-  )..load();
+    InMemoryInterviewRepository(),
+  );
+
+  late final Session _session = Session(
+    auth: widget.auth ?? SupabaseAuthService(),
+    history: _history,
+    repositoryFor:
+        widget.repositoryFor ??
+        (_) => CloudInterviewRepository(SupabaseInterviewStore()),
+  );
+
+  late bool _wasSignedIn;
+
+  @override
+  void initState() {
+    super.initState();
+    _wasSignedIn = _session.isSignedIn;
+    _session.addListener(_onSessionChanged);
+  }
+
+  /// Moves between S1 and home when the user signs in or out (F6-5).
+  void _onSessionChanged() {
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) return;
+    if (_session.isSignedIn != _wasSignedIn) {
+      _wasSignedIn = _session.isSignedIn;
+      navigator.pushNamedAndRemoveUntil(
+        _session.isSignedIn ? AppRoutes.home : AppRoutes.welcome,
+        (_) => false,
+      );
+    }
+    if (_session.passwordRecovery) {
+      _session.passwordRecoveryHandled();
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final context = _navigatorKey.currentContext;
+        if (context == null) return;
+        final saved = await showNewPasswordDialog(context, _session.auth);
+        if (saved && context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(content: Text('הסיסמה החדשה נשמרה')));
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _session.removeListener(_onSessionChanged);
+    _session.dispose();
     _history.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AppScope(history: _history, child: _app());
+    return AppScope(history: _history, session: _session, child: _app());
   }
 
   Widget _app() {
@@ -49,7 +103,9 @@ class _PocketInterviewAppState extends State<PocketInterviewApp> {
       locale: const Locale('he'),
       supportedLocales: const [Locale('he'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      initialRoute: AppRoutes.welcome,
+      navigatorKey: _navigatorKey,
+      // Signed in earlier: straight to home (F6-5).
+      initialRoute: _session.isSignedIn ? AppRoutes.home : AppRoutes.welcome,
       routes: {
         AppRoutes.welcome: (context) => const WelcomeScreen(),
         AppRoutes.home: (context) => const HomeShell(),

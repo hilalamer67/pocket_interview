@@ -4,17 +4,51 @@ import '../../state/app_scope.dart';
 import '../../widgets/interview_tile.dart';
 import '../../widgets/responsive_body.dart';
 
-/// S8 – profile: saved data and "delete all" (feature 3: FR-11).
-/// Shown as a tab in HomeShell.
+/// S8 – profile: the account (feature 6), saved data and "delete all"
+/// (feature 3: FR-11). Shown as a tab in HomeShell.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  /// F6-9.
+  Future<void> _signOut(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('להתנתק?'),
+        content: const Text(
+          'הראיונות שמורים בחשבון שלך, ויחזרו כשתתחברו שוב. '
+          'העותק שעל המכשיר יימחק.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('ביטול'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('התנתקות'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      // The app returns to S1 by itself.
+      await AppScope.sessionOf(context).signOut();
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('ההתנתקות לא הצליחה. נסו שוב.')),
+      );
+    }
+  }
 
   Future<void> _deleteAll(BuildContext context) async {
     final confirmed = await confirmDelete(
       context,
       title: 'למחוק את כל הנתונים?',
       message:
-          'כל הראיונות, התשובות והמשוב יימחקו מהמכשיר. '
+          'כל הראיונות, התשובות והמשוב יימחקו מהחשבון ומהמכשיר. '
           'אי אפשר לבטל את זה.',
       confirmLabel: 'מחק הכל',
     );
@@ -35,6 +69,7 @@ class ProfileScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final history = AppScope.historyOf(context);
     final items = history.items;
+    final email = _emailOf(context);
     final scores = [
       for (final r in items)
         if (r.overallScore != null) r.overallScore!,
@@ -47,6 +82,21 @@ class ProfileScreen extends StatelessWidget {
       children: [
         Text('פרופיל', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 12),
+        if (email != null) ...[
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.account_circle_outlined),
+              title: Text(email, textDirection: TextDirection.ltr),
+              subtitle: const Text('מחובר/ת'),
+              trailing: TextButton(
+                key: const Key('signOutButton'),
+                onPressed: () => _signOut(context),
+                child: const Text('התנתקות'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         Card(
           child: Column(
             children: [
@@ -80,12 +130,13 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.phone_android),
+                    Icon(Icons.lock_outline),
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'הראיונות והתשובות נשמרים רק על המכשיר הזה. '
-                        'שום דבר לא נשלח לשרת.',
+                        'הראיונות נשמרים בחשבון שלך, ורק את/ה יכול/ה '
+                        'לראות אותם. עותק נשמר גם על המכשיר, כדי '
+                        'שההיסטוריה תוצג גם בלי אינטרנט.',
                       ),
                     ),
                   ],
@@ -109,5 +160,10 @@ class ProfileScreen extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  static String? _emailOf(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<AppScope>();
+    return scope?.session?.user?.email;
   }
 }

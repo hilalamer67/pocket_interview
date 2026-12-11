@@ -59,6 +59,12 @@ class PrefsInterviewRepository implements InterviewRepository {
   @override
   Future<void> deleteAll() => _prefs.remove(storageKey);
 
+  /// Replaces everything kept on the device (the cloud copy, feature 6).
+  Future<void> replaceAll(List<InterviewResult> results) =>
+      _prefs.setStringList(storageKey, [
+        for (final r in results) jsonEncode(r.toJson()),
+      ]);
+
   /// The interview id of a stored entry, or null if it cannot be read.
   static String? _idOf(String entry) {
     try {
