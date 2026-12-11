@@ -451,6 +451,13 @@
     }
   },
 
+  // Feature 7. The function checks the signed-in user itself (requireUser),
+  // which works with the project's new API keys too.
+  "functions": {
+    "ai": {
+      "verify_jwt": false
+    }
+  },
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

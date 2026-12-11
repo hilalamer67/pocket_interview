@@ -9,7 +9,7 @@ import '../../models/interview_session.dart';
 import '../../models/question.dart';
 import '../../services/answer_analyzer.dart';
 import '../../services/app_settings.dart';
-import '../../services/local_answer_analyzer.dart';
+import '../../services/ai_engines.dart';
 import '../../services/speech_transcriber.dart';
 import '../../services/voice_recorder.dart';
 import '../../state/app_scope.dart';
@@ -51,7 +51,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
   final _answerController = TextEditingController();
   late final AnswerAnalyzer _analyzer =
-      widget.analyzer ?? LocalAnswerAnalyzer();
+      widget.analyzer ?? AiEngines.answerAnalyzer();
 
   /// Created once, from the route's arguments. Null if S4 opened without one.
   InterviewSession? _session;

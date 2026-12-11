@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
 import '../../models/interview_settings.dart';
-import '../../services/local_question_generator.dart';
+import '../../services/ai_engines.dart';
 import '../../services/question_generator.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/responsive_body.dart';
@@ -25,7 +25,7 @@ class InterviewSetupScreen extends StatefulWidget {
 class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   final _adController = TextEditingController();
   late final QuestionGenerator _generator =
-      widget.generator ?? LocalQuestionGenerator();
+      widget.generator ?? AiEngines.questionGenerator();
 
   InterviewType _type = InterviewType.mixed;
   int _questionCount = InterviewSettings.defaultQuestionCount;
