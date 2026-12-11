@@ -4,14 +4,19 @@ import '../../core/routes/app_routes.dart';
 import '../../models/answer.dart';
 import '../../models/interview.dart';
 import '../../models/interview_result.dart';
+import '../../models/interview_settings.dart';
 import '../../models/interview_session.dart';
 import '../../models/question.dart';
 import '../../services/answer_analyzer.dart';
+import '../../services/app_settings.dart';
 import '../../services/local_answer_analyzer.dart';
+import '../../services/speech_transcriber.dart';
+import '../../services/voice_recorder.dart';
 import '../../state/app_scope.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/responsive_body.dart';
 import '../../widgets/screen_placeholder.dart';
+import '../../widgets/voice_answer_panel.dart';
 import '../feedback/feedback_screen.dart';
 import '../summary/summary_screen.dart';
 
@@ -21,10 +26,21 @@ import '../summary/summary_screen.dart';
 /// and lets the user answer by typing, skip, and get feedback on S5
 /// (feature 2: FR-7, FR-8, FR-17).
 class InterviewScreen extends StatefulWidget {
-  const InterviewScreen({super.key, this.analyzer});
+  const InterviewScreen({
+    super.key,
+    this.analyzer,
+    this.transcriber,
+    this.settings,
+  });
 
   /// Injected in tests; the app uses [LocalAnswerAnalyzer].
   final AnswerAnalyzer? analyzer;
+
+  /// Injected in tests; the app uses the device's speech recognition.
+  final SpeechTranscriber? transcriber;
+
+  /// Injected in tests; the app keeps settings on the device.
+  final AppSettings? settings;
 
   @override
   State<InterviewScreen> createState() => _InterviewScreenState();
@@ -47,10 +63,20 @@ class _InterviewScreenState extends State<InterviewScreen> {
   /// Set while the finished interview is saved, so it is saved once.
   bool _isFinishing = false;
 
+  // Feature 4: voice answers.
+  late final VoiceRecorder _recorder = VoiceRecorder(
+    widget.transcriber ?? DeviceSpeechTranscriber(),
+  );
+  late final AppSettings _settings = widget.settings ?? PrefsAppSettings();
+
+  /// True once a transcript went into the field for this attempt (F4-10).
+  bool _usedVoice = false;
+
   @override
   void initState() {
     super.initState();
     _answerController.addListener(() => setState(() {}));
+    _recorder.addListener(() => setState(() {}));
   }
 
   @override
@@ -64,13 +90,96 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
   @override
   void dispose() {
+    _recorder.cancel();
+    _recorder.dispose();
     _answerController.dispose();
     super.dispose();
   }
 
   int get _wordCount => AnswerAnalyzer.countWords(_answerController.text);
 
-  bool get _canSubmit => !_isAnalyzing && _wordCount >= AnswerAnalyzer.minWords;
+  bool get _canSubmit =>
+      !_isAnalyzing &&
+      !_recorder.isActive &&
+      _wordCount >= AnswerAnalyzer.minWords;
+
+  /// Clears the field for a new attempt or question.
+  void _clearAnswer() {
+    _answerController.clear();
+    _usedVoice = false;
+  }
+
+  /// F4-6 (NFR-6): explains where speech goes, once, before the first use.
+  Future<bool> _ensureVoiceConsent() async {
+    if (await _settings.hasVoiceConsent()) return true;
+    if (!mounted) return false;
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.mic),
+        title: const Text('מענה בקול'),
+        content: const Text(
+          'הדיבור שלכם יומר לטקסט על ידי שירות זיהוי הדיבור של המכשיר '
+          '(בדפדפן Chrome: שירות של Google).\n\n'
+          'האפליקציה לא מקליטה ולא שומרת אודיו. נשמר רק הטקסט, '
+          'ואפשר לערוך אותו לפני השליחה לניתוח.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('ביטול'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('הבנתי, להקליט'),
+          ),
+        ],
+      ),
+    );
+    if (agreed != true) return false;
+    await _settings.giveVoiceConsent();
+    return true;
+  }
+
+  Future<void> _startVoice() async {
+    if (!await _ensureVoiceConsent() || !mounted) return;
+    final language = _session!.interview.language;
+    await _recorder.start(
+      localeId: language == InterviewLanguage.he ? 'he-IL' : 'en-US',
+      onFinished: _onVoiceFinished,
+    );
+  }
+
+  /// F4-4: the transcript joins the field, where it can be edited.
+  void _onVoiceFinished(VoiceResult result) {
+    if (!mounted) return;
+    if (result.text.isNotEmpty) {
+      final current = _answerController.text.trimRight();
+      final text = current.isEmpty ? result.text : '$current ${result.text}';
+      _answerController.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      _usedVoice = true;
+    }
+    final message = switch (result.error) {
+      _ when result.text.isNotEmpty && result.reachedLimit =>
+        'עברו 3 דקות, וההקלטה נעצרה. בדקו את התמליל לפני השליחה.',
+      _ when result.text.isNotEmpty => 'בדקו ותקנו את התמליל לפני השליחה.',
+      SpeechErrorKind.unavailable =>
+        'המענה בקול לא נתמך במכשיר הזה. אפשר לענות בהקלדה.',
+      SpeechErrorKind.permissionDenied =>
+        'אין הרשאה למיקרופון. אפשרו אותה בהגדרות הדפדפן ונסו שוב.',
+      SpeechErrorKind.network =>
+        'אין חיבור לשירות זיהוי הדיבור. בדקו את החיבור ונסו שוב.',
+      SpeechErrorKind.noSpeech ||
+      null => 'לא זוהה דיבור. נסו שוב קרוב יותר למיקרופון.',
+      SpeechErrorKind.other => 'ההקלטה לא הצליחה. נסו שוב, או ענו בהקלדה.',
+    };
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   String? get _wordsHint {
     final missing = AnswerAnalyzer.minWords - _wordCount;
@@ -97,6 +206,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
         attemptNo: session.nextAttemptNo,
         createdAt: DateTime.now(),
         feedback: feedback,
+        inputMode: _usedVoice ? AnswerInputMode.voice : AnswerInputMode.typed,
       );
       session.addAnswer(answer);
       setState(() => _isAnalyzing = false);
@@ -117,7 +227,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
         _goToNextQuestion();
       } else {
         // "ענה שוב", or Back from S5: same question, empty field (F2-8).
-        _answerController.clear();
+        _clearAnswer();
       }
     } catch (_) {
       if (!mounted) return;
@@ -144,7 +254,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
     }
     setState(() {
       session.moveNext();
-      _answerController.clear();
+      _clearAnswer();
     });
   }
 
@@ -201,7 +311,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
     final interview = session.interview;
     final hasUnsavedWork =
-        session.hasProgress || _answerController.text.trim().isNotEmpty;
+        session.hasProgress ||
+        _recorder.isActive ||
+        _answerController.text.trim().isNotEmpty;
 
     return PopScope(
       canPop: !hasUnsavedWork,
@@ -229,10 +341,17 @@ class _InterviewScreenState extends State<InterviewScreen> {
               textDirection: interview.language.textDirection,
             ),
             const SizedBox(height: 16),
+            VoiceAnswerPanel(
+              recorder: _recorder,
+              onStart: _startVoice,
+              enabled: !_isAnalyzing && !_isFinishing,
+              textDirection: interview.language.textDirection,
+            ),
+            const SizedBox(height: 12),
             TextField(
               key: const Key('answerField'),
               controller: _answerController,
-              enabled: !_isAnalyzing,
+              enabled: !_isAnalyzing && !_recorder.isActive,
               minLines: 5,
               maxLines: 12,
               maxLength: maxAnswerLength,
@@ -255,7 +374,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
-                onPressed: _isAnalyzing || _isFinishing ? null : _skip,
+                onPressed: _isAnalyzing || _isFinishing || _recorder.isActive
+                    ? null
+                    : _skip,
                 icon: const Icon(Icons.skip_next),
                 label: const Text('דלג על השאלה'),
               ),

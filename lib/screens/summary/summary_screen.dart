@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
 import '../../core/utils/formatters.dart';
+import '../../models/answer.dart';
 import '../../models/interview_result.dart';
 import '../../models/question.dart';
 import '../../services/feedback_texts.dart';
@@ -251,7 +252,8 @@ class _QuestionResult extends StatelessWidget {
         title: title,
         subtitle: Text(
           'ציון ${score.toStringAsFixed(1)}'
-          '${attempts.length > 1 ? ' · ${attempts.length} ניסיונות' : ''}',
+          '${attempts.length > 1 ? ' · ${attempts.length} ניסיונות' : ''}'
+          '${latest.inputMode == AnswerInputMode.voice ? ' · בקול' : ''}',
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: isWeak ? Colors.orange.shade900 : Colors.green.shade800,

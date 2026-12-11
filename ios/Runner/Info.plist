@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>המיקרופון משמש כדי לענות בקול על שאלות הראיון.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>זיהוי הדיבור ממיר את התשובה הקולית לטקסט שאפשר לערוך.</string>
 </dict>
 </plist>

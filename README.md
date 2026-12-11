@@ -22,6 +22,7 @@
 | 1 | הגדרת ראיון ויצירת שאלות | FR-2, FR-3, FR-4 | S3 → S4 | Hilal Adam | [F1](docs/features/F1-interview-setup.md) |
 | 2 | מענה בהקלדה ומשוב לתשובה | FR-7, FR-8, FR-17 | S4, S5 | Hilal Adam | [F2](docs/features/F2-answer-feedback.md) |
 | 3 | סיכום, שמירה והיסטוריה | FR-9, FR-10, FR-11, FR-14, FR-15 | S2, S6, S7, S8 | Hilal Adam | [F3](docs/features/F3-summary-history.md) |
+| 4 | מענה בקול עם תמלול | FR-5, FR-6, NFR-5, NFR-6 | S4 | Hilal Adam | [F4](docs/features/F4-voice-answer.md) |
 
 ## הרצה
 
@@ -53,7 +54,7 @@ lib/
 │   ├── theme/app_theme.dart   צבעים, טקסט וכפתורים (כפתור 48×48 לפחות)
 │   └── utils/                 עיצוב תאריכים ומספרים
 ├── models/        ראיון, שאלה, תשובה, משוב, מצב ראיון, ראיון שהסתיים
-├── services/      יצירת שאלות, ניתוח תשובות, בניית סיכום, שמירה על המכשיר
+├── services/      יצירת שאלות, ניתוח תשובות, בניית סיכום, שמירה על המכשיר, זיהוי דיבור
 ├── state/         HistoryStore: הראיונות השמורים, משותף לכל המסכים
 ├── screens/
 │   ├── welcome/   S1 פתיחה

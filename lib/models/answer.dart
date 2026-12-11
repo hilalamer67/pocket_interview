@@ -1,5 +1,8 @@
 import 'answer_feedback.dart';
 
+/// How the answer was given (feature 4, F4-10).
+enum AnswerInputMode { typed, voice }
+
 /// One attempt at answering a question (PRD section 11, entity Answer).
 /// Every retry is a new Answer with a higher [attemptNo].
 class Answer {
@@ -9,6 +12,7 @@ class Answer {
     required this.attemptNo,
     required this.createdAt,
     required this.feedback,
+    this.inputMode = AnswerInputMode.typed,
   });
 
   /// The answered question's [Question.order].
@@ -19,6 +23,7 @@ class Answer {
   final int attemptNo;
   final DateTime createdAt;
   final AnswerFeedback feedback;
+  final AnswerInputMode inputMode;
 
   Map<String, dynamic> toJson() => {
     'questionOrder': questionOrder,
@@ -26,6 +31,7 @@ class Answer {
     'attemptNo': attemptNo,
     'createdAt': createdAt.toIso8601String(),
     'feedback': feedback.toJson(),
+    'inputMode': inputMode.name,
   };
 
   factory Answer.fromJson(Map<String, dynamic> json) => Answer(
@@ -34,5 +40,9 @@ class Answer {
     attemptNo: json['attemptNo'] as int,
     createdAt: DateTime.parse(json['createdAt'] as String),
     feedback: AnswerFeedback.fromJson(json['feedback'] as Map<String, dynamic>),
+    // Answers saved before feature 4 have no mode: they were typed.
+    inputMode:
+        AnswerInputMode.values.asNameMap()[json['inputMode']] ??
+        AnswerInputMode.typed,
   );
 }
