@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'cv_store.dart';
 import 'history_store.dart';
 import 'session.dart';
 
@@ -10,11 +11,19 @@ class AppScope extends InheritedNotifier<HistoryStore> {
     super.key,
     required HistoryStore history,
     this.session,
+    this.cv,
     required super.child,
   }) : super(notifier: history);
 
   /// The signed-in account (feature 6). Null in tests of single screens.
   final Session? session;
+
+  /// The user's CV (feature 5). Null in tests of single screens.
+  final CvStore? cv;
+
+  /// The CV store, without listening; wrap readers in a ListenableBuilder.
+  static CvStore? cvOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppScope>()?.cv;
 
   /// The session, without listening (S1 and S8 listen to it themselves).
   static Session sessionOf(BuildContext context) {

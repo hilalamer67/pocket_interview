@@ -33,6 +33,7 @@ class AiQuestionGenerator implements QuestionGenerator {
         'language': settings.language.name,
         'questionCount': settings.questionCount,
         'forceGeneral': forceGeneral,
+        if (settings.cv != null && !forceGeneral) 'cv': settings.cv!.toAiJson(),
       });
       return parse(reply, settings, forceGeneral: forceGeneral);
     } catch (error) {
@@ -59,9 +60,9 @@ class AiQuestionGenerator implements QuestionGenerator {
           Question(
             order: 0,
             text: (q['text'] as String).trim(),
-            category: q['category'] == 'professional'
-                ? QuestionCategory.professional
-                : QuestionCategory.general,
+            category:
+                QuestionCategory.values.asNameMap()[q['category']] ??
+                QuestionCategory.general,
           ),
     ];
     if (questions.length < InterviewSettings.minQuestions) {

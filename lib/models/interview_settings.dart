@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'cv_profile.dart';
+
 /// Interview type chosen on S3 (FR-3).
 enum InterviewType {
   general('כללי'),
@@ -30,6 +32,7 @@ class InterviewSettings {
     this.type = InterviewType.mixed,
     this.questionCount = defaultQuestionCount,
     this.language = InterviewLanguage.he,
+    this.cv,
   }) : assert(
          questionCount >= minQuestions && questionCount <= maxQuestions,
          'questionCount must be between $minQuestions and $maxQuestions',
@@ -49,6 +52,9 @@ class InterviewSettings {
   final int questionCount;
   final InterviewLanguage language;
 
+  /// Questions are also built from this CV, when set (feature 5).
+  final CvProfile? cv;
+
   /// True when the ad length (ignoring surrounding spaces) is within FR-2's limits.
   static bool isValidAdLength(String text) {
     final length = text.trim().length;
@@ -61,6 +67,7 @@ class InterviewSettings {
       type: type ?? this.type,
       questionCount: questionCount,
       language: language,
+      cv: cv,
     );
   }
 }

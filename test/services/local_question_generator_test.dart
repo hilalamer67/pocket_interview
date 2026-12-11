@@ -125,7 +125,8 @@ void main() {
     test('mixed contains both kinds of questions', () async {
       final interview = await build(TestData.flutterAdHe);
       final kinds = interview.questions.map((q) => q.category).toSet();
-      expect(kinds, QuestionCategory.values.toSet());
+      // CV questions come only from the AI with a CV (feature 5).
+      expect(kinds, {QuestionCategory.general, QuestionCategory.professional});
     });
   });
 

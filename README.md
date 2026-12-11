@@ -23,6 +23,7 @@
 | 2 | מענה בהקלדה ומשוב לתשובה | FR-7, FR-8, FR-17 | S4, S5 | Hilal Adam | [F2](docs/features/F2-answer-feedback.md) |
 | 3 | סיכום, שמירה והיסטוריה | FR-9, FR-10, FR-11, FR-14, FR-15 | S2, S6, S7, S8 | Hilal Adam | [F3](docs/features/F3-summary-history.md) |
 | 4 | מענה בקול עם תמלול | FR-5, FR-6, NFR-5, NFR-6 | S4 | Hilal Adam | [F4](docs/features/F4-voice-answer.md) |
+| 5 | העלאת קורות חיים ושאלות מתוכם | FR-12 | S8, S3 | Hilal Adam | [F5](docs/features/F5-cv-upload.md) |
 | 6 | הרשמה, התחברות ושמירה בחשבון | FR-1, FR-10, FR-11, NFR-3, NFR-4 | S1, S8 | Hilal Adam | [F6](docs/features/F6-auth-account.md) |
 | 7 | מודל AI דרך שרת (Gemini), המפתח בשרת בלבד | FR-4, FR-7, NFR-3, NFR-10 | S3, S4, S5 | Hilal Adam | [F7](docs/features/F7-ai-server.md) |
 

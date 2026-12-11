@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import '../services/auth_service.dart';
 import '../services/cloud_interview_repository.dart';
 import '../services/interview_repository.dart';
+import '../services/cv_service.dart';
+import 'cv_store.dart';
 import 'history_store.dart';
 
 /// Who is signed in, and whose interviews [history] shows (feature 6).
@@ -13,6 +15,9 @@ class Session extends ChangeNotifier {
     required this.auth,
     required this.history,
     required this.repositoryFor,
+    this.cv,
+    this.cvRepositoryFor,
+    this.cvReaderFor,
   }) {
     final user = auth.currentUser;
     if (user != null) _open(user);
@@ -22,6 +27,11 @@ class Session extends ChangeNotifier {
   final AuthService auth;
   final HistoryStore history;
   final InterviewRepository Function(AppUser user) repositoryFor;
+
+  /// The user's CV (feature 5), switched with the account like [history].
+  final CvStore? cv;
+  final CvRepository Function(AppUser user)? cvRepositoryFor;
+  final CvReader? Function(AppUser user)? cvReaderFor;
   late final StreamSubscription<AuthEvent> _subscription;
 
   AppUser? _user;
@@ -38,6 +48,10 @@ class Session extends ChangeNotifier {
   void _open(AppUser user) {
     _user = user;
     history.useRepository(repositoryFor(user));
+    final cvRepository = cvRepositoryFor?.call(user);
+    if (cv != null && cvRepository != null) {
+      cv!.useRepository(cvRepository, reader: cvReaderFor?.call(user));
+    }
   }
 
   void _onEvent(AuthEvent event) {
@@ -76,6 +90,7 @@ class Session extends ChangeNotifier {
       unawaited(repository.clearDevice());
     }
     history.useRepository(InMemoryInterviewRepository());
+    cv?.useRepository(InMemoryCvRepository());
   }
 
   @override

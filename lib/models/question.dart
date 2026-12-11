@@ -1,7 +1,10 @@
 /// Kind of question (PRD section 11, Question.category).
 enum QuestionCategory {
   general('כללית'),
-  professional('מקצועית');
+  professional('מקצועית'),
+
+  /// Built from the user's CV (feature 5, F5-7).
+  cv('מקורות החיים');
 
   const QuestionCategory(this.label);
 

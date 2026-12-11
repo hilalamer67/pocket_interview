@@ -9,16 +9,25 @@ import 'screens/shell/home_shell.dart';
 import 'screens/summary/summary_screen.dart';
 import 'screens/welcome/welcome_screen.dart';
 import 'screens/welcome/new_password_dialog.dart';
+import 'services/ai_client.dart';
 import 'services/auth_service.dart';
 import 'services/cloud_interview_repository.dart';
+import 'services/cv_service.dart';
 import 'services/interview_repository.dart';
 import 'state/app_scope.dart';
+import 'state/cv_store.dart';
 import 'state/history_store.dart';
 import 'state/session.dart';
 
 /// Root widget: theme, Hebrew RTL locale and the named routes of screens S1–S8.
 class PocketInterviewApp extends StatefulWidget {
-  const PocketInterviewApp({super.key, this.auth, this.repositoryFor});
+  const PocketInterviewApp({
+    super.key,
+    this.auth,
+    this.repositoryFor,
+    this.cvRepositoryFor,
+    this.cvReader,
+  });
 
   /// Injected in tests; the app signs in with Supabase (feature 6).
   final AuthService? auth;
@@ -26,6 +35,11 @@ class PocketInterviewApp extends StatefulWidget {
   /// Where a user's interviews are kept. Injected in tests; the app keeps
   /// them in the user's account with a copy on the device.
   final InterviewRepository Function(AppUser user)? repositoryFor;
+
+  /// Where a user's CV summary is kept, and who reads new CVs (feature 5).
+  /// Injected in tests; the app uses Supabase and the AI on the server.
+  final CvRepository Function(AppUser user)? cvRepositoryFor;
+  final CvReader? cvReader;
 
   @override
   State<PocketInterviewApp> createState() => _PocketInterviewAppState();
@@ -38,7 +52,19 @@ class _PocketInterviewAppState extends State<PocketInterviewApp> {
     InMemoryInterviewRepository(),
   );
 
+  final CvStore _cv = CvStore();
+
   late final Session _session = Session(
+    cv: _cv,
+    // Without Supabase (tests), the CV stays in memory and cannot be read.
+    cvRepositoryFor:
+        widget.cvRepositoryFor ??
+        (_) => SupabaseAiClient.isAvailable
+            ? SupabaseCvRepository()
+            : InMemoryCvRepository(),
+    cvReaderFor: (_) =>
+        widget.cvReader ??
+        (SupabaseAiClient.isAvailable ? CvReader(SupabaseAiClient()) : null),
     auth: widget.auth ?? SupabaseAuthService(),
     history: _history,
     repositoryFor:
@@ -86,12 +112,18 @@ class _PocketInterviewAppState extends State<PocketInterviewApp> {
     _session.removeListener(_onSessionChanged);
     _session.dispose();
     _history.dispose();
+    _cv.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AppScope(history: _history, session: _session, child: _app());
+    return AppScope(
+      history: _history,
+      session: _session,
+      cv: _cv,
+      child: _app(),
+    );
   }
 
   Widget _app() {

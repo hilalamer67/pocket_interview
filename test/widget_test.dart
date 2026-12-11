@@ -90,6 +90,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('מחק את כל הנתונים'), 200);
     expect(find.text('מחק את כל הנתונים'), findsOneWidget);
   });
 

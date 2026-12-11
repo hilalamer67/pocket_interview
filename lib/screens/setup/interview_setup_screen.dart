@@ -5,6 +5,7 @@ import '../../core/routes/app_routes.dart';
 import '../../models/interview_settings.dart';
 import '../../services/ai_engines.dart';
 import '../../services/question_generator.dart';
+import '../../state/app_scope.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/responsive_body.dart';
 
@@ -30,6 +31,9 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   InterviewType _type = InterviewType.mixed;
   int _questionCount = InterviewSettings.defaultQuestionCount;
   InterviewLanguage _language = InterviewLanguage.he;
+
+  /// F5-6: also ask about the CV, when there is one.
+  bool _useCv = true;
 
   /// Locks "צור ראיון" after the first tap (PRD section 09: one request only).
   bool _isGenerating = false;
@@ -80,6 +84,7 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
       type: _type,
       questionCount: _questionCount,
       language: _language,
+      cv: _useCv ? AppScope.cvOf(context)?.cv : null,
     );
     try {
       final result = await _generator.generate(
@@ -225,6 +230,11 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
                 ? null
                 : (selection) => setState(() => _language = selection.first),
           ),
+          _CvOption(
+            value: _useCv,
+            enabled: !_isGenerating,
+            onChanged: (value) => setState(() => _useCv = value),
+          ),
         ],
       ),
     );
@@ -250,6 +260,63 @@ class _GeneratingIndicator extends StatelessWidget {
           Text('בונה את הראיון…'),
         ],
       ),
+    );
+  }
+}
+
+/// F5-6: "לשלב שאלות מקורות החיים", or a pointer to upload one.
+class _CvOption extends StatelessWidget {
+  const _CvOption({
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.cvOf(context);
+    if (store == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final cv = store.cv;
+        if (cv == null) {
+          if (store.reader == null) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.description_outlined,
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'העלו קורות חיים בפרופיל, כדי לקבל גם שאלות '
+                    'על הניסיון והפרויקטים שלכם.',
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: SwitchListTile(
+            key: const Key('useCvSwitch'),
+            contentPadding: EdgeInsets.zero,
+            value: value,
+            onChanged: enabled ? onChanged : null,
+            title: const Text('לשלב שאלות מקורות החיים'),
+            subtitle: Text(cv.fileName, textDirection: TextDirection.ltr),
+          ),
+        );
+      },
     );
   }
 }
