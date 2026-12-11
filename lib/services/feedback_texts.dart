@@ -63,6 +63,13 @@ abstract class FeedbackTexts {
   String readAloud();
 
   /// Disclaimer under every feedback (F2-10).
+  // Interview summary (feature 3): fill-ins from the criteria averages.
+
+  /// Content, structure, clarity, language – in that order.
+  List<String> get criterionNames;
+  String strongCriterion(String name, double average);
+  String weakCriterion(String name, double average);
+
   String get disclaimer;
 
   String partNames(List<StarPart> parts) =>
@@ -340,6 +347,20 @@ class HebrewFeedbackTexts extends FeedbackTexts {
       'קראו את התשובה בקול כדי לוודא שהיא נשמעת טבעית ולא משוננת.';
 
   @override
+  List<String> get criterionNames => const [
+    'תוכן',
+    'מבנה',
+    'בהירות',
+    'שפה ומילות מילוי',
+  ];
+  @override
+  String strongCriterion(String name, double average) =>
+      'החוזקה הבולטת שלכם: $name (ממוצע ${average.toStringAsFixed(1)}).';
+  @override
+  String weakCriterion(String name, double average) =>
+      'כדאי לחזק את ה$name (ממוצע ${average.toStringAsFixed(1)}).';
+
+  @override
   String get disclaimer => 'המשוב נוצר אוטומטית ונועד לתרגול בלבד.';
 }
 
@@ -587,6 +608,20 @@ class EnglishFeedbackTexts extends FeedbackTexts {
   @override
   String readAloud() =>
       'Read the answer aloud to check it sounds natural, not memorized.';
+
+  @override
+  List<String> get criterionNames => const [
+    'content',
+    'structure',
+    'clarity',
+    'language',
+  ];
+  @override
+  String strongCriterion(String name, double average) =>
+      'Your strongest area: $name (average ${average.toStringAsFixed(1)}).';
+  @override
+  String weakCriterion(String name, double average) =>
+      'Work on your $name (average ${average.toStringAsFixed(1)}).';
 
   @override
   String get disclaimer =>

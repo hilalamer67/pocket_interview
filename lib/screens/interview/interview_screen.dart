@@ -3,14 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/routes/app_routes.dart';
 import '../../models/answer.dart';
 import '../../models/interview.dart';
+import '../../models/interview_result.dart';
 import '../../models/interview_session.dart';
 import '../../models/question.dart';
 import '../../services/answer_analyzer.dart';
 import '../../services/local_answer_analyzer.dart';
+import '../../state/app_scope.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/responsive_body.dart';
 import '../../widgets/screen_placeholder.dart';
 import '../feedback/feedback_screen.dart';
+import '../summary/summary_screen.dart';
 
 /// S4 – the interview.
 ///
@@ -40,6 +43,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
   /// Locks "שלח לניתוח" after the first tap (F2-2).
   bool _isAnalyzing = false;
+
+  /// Set while the finished interview is saved, so it is saved once.
+  bool _isFinishing = false;
 
   @override
   void initState() {
@@ -133,12 +139,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
   void _goToNextQuestion() {
     final session = _session!;
     if (session.isLast) {
-      // F2-9: after the last question, the summary replaces the interview.
-      Navigator.pushReplacementNamed(
-        context,
-        AppRoutes.summary,
-        arguments: session,
-      );
+      _finish();
       return;
     }
     setState(() {
@@ -147,13 +148,37 @@ class _InterviewScreenState extends State<InterviewScreen> {
     });
   }
 
+  /// F2-9, F3-4: saves the interview (if anything was answered) and
+  /// replaces S4 with the summary.
+  Future<void> _finish() async {
+    if (_isFinishing) return;
+    setState(() => _isFinishing = true);
+    final result = InterviewResult.fromSession(_session!);
+    var saveFailed = false;
+    if (result.hasAnswers) {
+      try {
+        await AppScope.readHistory(context).save(result);
+      } catch (_) {
+        saveFailed = true;
+      }
+    }
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(
+      context,
+      AppRoutes.summary,
+      arguments: SummaryArgs(result: result, saveFailed: saveFailed),
+    );
+  }
+
   /// F2-11: progress is not saved yet, so leaving asks first.
   Future<void> _confirmExit() async {
     final leave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('לצאת מהראיון?'),
-        content: const Text('התשובות בראיון הזה עוד לא נשמרות.'),
+        content: const Text(
+          'הראיון נשמר רק כשמגיעים לסיכום. התשובות עד עכשיו יימחקו.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -230,7 +255,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
-                onPressed: _isAnalyzing ? null : _skip,
+                onPressed: _isAnalyzing || _isFinishing ? null : _skip,
                 icon: const Icon(Icons.skip_next),
                 label: const Text('דלג על השאלה'),
               ),

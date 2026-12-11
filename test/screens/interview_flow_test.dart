@@ -7,7 +7,10 @@ import 'package:pocket_interview/screens/feedback/feedback_screen.dart';
 import 'package:pocket_interview/screens/interview/interview_screen.dart';
 import 'package:pocket_interview/screens/summary/summary_screen.dart';
 import 'package:pocket_interview/services/local_answer_analyzer.dart';
+import 'package:pocket_interview/services/interview_repository.dart';
 import 'package:pocket_interview/services/local_question_generator.dart';
+import 'package:pocket_interview/state/app_scope.dart';
+import 'package:pocket_interview/state/history_store.dart';
 
 import '../test_data.dart';
 
@@ -27,29 +30,32 @@ Future<void> _openInterview(WidgetTester tester, Interview interview) async {
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
-    MaterialApp(
-      locale: const Locale('he'),
-      supportedLocales: const [Locale('he')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      routes: {
-        '/': (context) => Scaffold(
-          body: Center(
-            child: ElevatedButton(
-              onPressed: () => Navigator.pushNamed(
-                context,
-                AppRoutes.interview,
-                arguments: interview,
+    AppScope(
+      history: HistoryStore(InMemoryInterviewRepository()),
+      child: MaterialApp(
+        locale: const Locale('he'),
+        supportedLocales: const [Locale('he')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        routes: {
+          '/': (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => Navigator.pushNamed(
+                  context,
+                  AppRoutes.interview,
+                  arguments: interview,
+                ),
+                child: const Text('start'),
               ),
-              child: const Text('start'),
             ),
           ),
-        ),
-        AppRoutes.interview: (context) => InterviewScreen(
-          analyzer: LocalAnswerAnalyzer(delay: Duration.zero),
-        ),
-        AppRoutes.feedback: (context) => const FeedbackScreen(),
-        AppRoutes.summary: (context) => const SummaryScreen(),
-      },
+          AppRoutes.interview: (context) => InterviewScreen(
+            analyzer: LocalAnswerAnalyzer(delay: Duration.zero),
+          ),
+          AppRoutes.feedback: (context) => const FeedbackScreen(),
+          AppRoutes.summary: (context) => const SummaryScreen(),
+        },
+      ),
     ),
   );
   await tester.tap(find.text('start'));

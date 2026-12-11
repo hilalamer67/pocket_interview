@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:pocket_interview/app.dart';
+import 'package:pocket_interview/services/interview_repository.dart';
+import 'package:pocket_interview/widgets/interview_tile.dart';
 
 import 'test_data.dart';
 
@@ -23,7 +25,9 @@ void main() {
     tester.view.physicalSize = const Size(420, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const PocketInterviewApp());
+    await tester.pumpWidget(
+      PocketInterviewApp(repository: InMemoryInterviewRepository()),
+    );
 
     // S1 welcome
     expect(find.text('ראיון בכיס'), findsOneWidget);
@@ -62,27 +66,36 @@ void main() {
     // Back home
     await tester.tap(find.text('לבית'));
     await tester.pumpAndSettle();
-    expect(find.text('אין עדיין ראיונות'), findsOneWidget);
+    // F3-8: the finished interview is saved and shown as the latest one.
+    expect(find.byType(InterviewTile), findsOneWidget);
+    expect(find.text('אין עדיין ראיונות'), findsNothing);
   });
 
   testWidgets('bottom navigation switches between home, history and profile', (
     tester,
   ) async {
-    await tester.pumpWidget(const PocketInterviewApp());
+    await tester.pumpWidget(
+      PocketInterviewApp(repository: InMemoryInterviewRepository()),
+    );
     await tester.tap(find.text('בואו נתחיל'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.history));
     await tester.pumpAndSettle();
-    expect(find.text('היסטוריית ראיונות'), findsOneWidget);
+    expect(
+      find.text('כל ראיון שתסיימו יישמר כאן, עם הציון והמשוב.'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
-    expect(find.text('פרופיל והגדרות'), findsOneWidget);
+    expect(find.text('מחק את כל הנתונים'), findsOneWidget);
   });
 
   testWidgets('app is laid out right-to-left', (tester) async {
-    await tester.pumpWidget(const PocketInterviewApp());
+    await tester.pumpWidget(
+      PocketInterviewApp(repository: InMemoryInterviewRepository()),
+    );
     final context = tester.element(find.text('בואו נתחיל'));
     expect(Directionality.of(context), TextDirection.rtl);
   });
