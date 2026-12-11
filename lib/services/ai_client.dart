@@ -26,7 +26,8 @@ class SupabaseAiClient implements AiClient {
     : _client = client ?? sb.Supabase.instance.client;
 
   /// NFR-2: questions within 15 s, analysis within 10 s, plus a margin.
-  static const Duration defaultTimeout = Duration(seconds: 25);
+  /// The server tries two models, up to 12 s each.
+  static const Duration defaultTimeout = Duration(seconds: 30);
 
   static const String functionName = 'ai';
 

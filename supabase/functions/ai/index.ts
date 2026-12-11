@@ -7,9 +7,20 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-flash-latest";
-const GEMINI_URL =
-  `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+// Tried in order: a fast model first; if it is busy (503), over quota (429),
+// slow, or unknown, the next one. GEMINI_MODEL, when set, goes first.
+const MODELS = [
+  ...new Set(
+    [
+      Deno.env.get("GEMINI_MODEL"),
+      "gemini-flash-lite-latest",
+      "gemini-flash-latest",
+    ].filter((m): m is string => !!m),
+  ),
+];
+const PER_MODEL_TIMEOUT_MS = 12_000;
+const modelUrl = (model: string) =>
+  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 const MAX_AD = 5000;
 const MAX_ANSWER = 6000;
@@ -63,31 +74,46 @@ async function askGemini(
 ): Promise<unknown> {
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) throw new HttpError(500, "GEMINI_API_KEY is not set");
-  const res = await fetch(GEMINI_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: "user", parts: [{ text: user }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: schema,
-        temperature: 0.6,
-      },
-    }),
-    signal: AbortSignal.timeout(25_000),
+  const request = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text: user }] }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: schema,
+      temperature: 0.6,
+    },
   });
-  if (res.status === 429) throw new HttpError(429, "AI quota reached");
-  if (!res.ok) {
-    console.error("Gemini error", res.status, await res.text());
-    throw new HttpError(502, "AI service error");
+  let quota = false;
+  for (const model of MODELS) {
+    const started = Date.now();
+    let res: Response;
+    try {
+      res = await fetch(modelUrl(model), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: request,
+        signal: AbortSignal.timeout(PER_MODEL_TIMEOUT_MS),
+      });
+    } catch (e) {
+      console.warn(`${model}: no reply after ${Date.now() - started} ms`, String(e));
+      continue;
+    }
+    if (!res.ok) {
+      quota ||= res.status === 429;
+      console.warn(`${model}: HTTP ${res.status}`, (await res.text()).slice(0, 300));
+      continue;
+    }
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts
+      ?.map((p: { text?: string }) => p.text ?? "")
+      .join("");
+    console.log(`${model}: ${Date.now() - started} ms`);
+    if (!text) throw new HttpError(502, "AI returned no text");
+    return JSON.parse(text);
   }
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts
-    ?.map((p: { text?: string }) => p.text ?? "")
-    .join("");
-  if (!text) throw new HttpError(502, "AI returned no text");
-  return JSON.parse(text);
+  throw quota
+    ? new HttpError(429, "AI quota reached")
+    : new HttpError(503, "AI busy");
 }
 
 /// NFR-10: a malformed answer is retried once, then reported, never passed on.
@@ -102,7 +128,7 @@ async function askChecked<T>(
     try {
       return check(await askGemini(system, user, schema));
     } catch (e) {
-      if (e instanceof HttpError && e.status !== 502) throw e;
+      if (e instanceof HttpError && e.status !== 502) throw e; // busy, quota
       last = e;
       console.warn("Invalid AI output, attempt", attempt + 1, String(e));
     }
