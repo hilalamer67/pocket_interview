@@ -1,53 +1,269 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
+import '../../models/answer.dart';
 import '../../models/interview.dart';
+import '../../models/interview_session.dart';
 import '../../models/question.dart';
+import '../../services/answer_analyzer.dart';
+import '../../services/local_answer_analyzer.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/responsive_body.dart';
 import '../../widgets/screen_placeholder.dart';
+import '../feedback/feedback_screen.dart';
 
-/// S4 – the interview. Receives the [Interview] built on S3 as the route's
-/// arguments and shows the job, the requirements found and the questions
-/// (feature 1, F1-12). Answering is added in feature 2.
-class InterviewScreen extends StatelessWidget {
-  const InterviewScreen({super.key});
+/// S4 – the interview.
+///
+/// Receives the [Interview] built on S3 as the route's arguments (feature 1)
+/// and lets the user answer by typing, skip, and get feedback on S5
+/// (feature 2: FR-7, FR-8, FR-17).
+class InterviewScreen extends StatefulWidget {
+  const InterviewScreen({super.key, this.analyzer});
+
+  /// Injected in tests; the app uses [LocalAnswerAnalyzer].
+  final AnswerAnalyzer? analyzer;
+
+  @override
+  State<InterviewScreen> createState() => _InterviewScreenState();
+}
+
+class _InterviewScreenState extends State<InterviewScreen> {
+  static const int maxAnswerLength = 3000;
+
+  final _answerController = TextEditingController();
+  late final AnswerAnalyzer _analyzer =
+      widget.analyzer ?? LocalAnswerAnalyzer();
+
+  /// Created once, from the route's arguments. Null if S4 opened without one.
+  InterviewSession? _session;
+  bool _sessionLoaded = false;
+
+  /// Locks "שלח לניתוח" after the first tap (F2-2).
+  bool _isAnalyzing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _answerController.addListener(() => setState(() {}));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sessionLoaded) return;
+    _sessionLoaded = true;
+    final interview = ModalRoute.of(context)?.settings.arguments as Interview?;
+    if (interview != null) _session = InterviewSession(interview);
+  }
+
+  @override
+  void dispose() {
+    _answerController.dispose();
+    super.dispose();
+  }
+
+  int get _wordCount => AnswerAnalyzer.countWords(_answerController.text);
+
+  bool get _canSubmit => !_isAnalyzing && _wordCount >= AnswerAnalyzer.minWords;
+
+  String? get _wordsHint {
+    final missing = AnswerAnalyzer.minWords - _wordCount;
+    if (missing <= 0) return null;
+    return 'כתבו לפחות ${AnswerAnalyzer.minWords} מילים (חסרות $missing)';
+  }
+
+  Future<void> _submit() async {
+    final session = _session!;
+    if (!_canSubmit) return;
+    setState(() => _isAnalyzing = true);
+    final question = session.current;
+    try {
+      final feedback = await _analyzer.analyze(
+        interview: session.interview,
+        question: question,
+        answer: _answerController.text,
+      );
+      if (!mounted) return;
+      final previous = session.latestFor(question.order);
+      final answer = Answer(
+        questionOrder: question.order,
+        text: _answerController.text.trim(),
+        attemptNo: session.nextAttemptNo,
+        createdAt: DateTime.now(),
+        feedback: feedback,
+      );
+      session.addAnswer(answer);
+      setState(() => _isAnalyzing = false);
+
+      final action = await Navigator.pushNamed<FeedbackAction>(
+        context,
+        AppRoutes.feedback,
+        arguments: FeedbackArgs(
+          question: question,
+          answer: answer,
+          language: session.interview.language,
+          isLastQuestion: session.isLast,
+          previousAverage: previous?.feedback.average,
+        ),
+      );
+      if (!mounted) return;
+      if (action == FeedbackAction.next) {
+        _goToNextQuestion();
+      } else {
+        // "ענה שוב", or Back from S5: same question, empty field (F2-8).
+        _answerController.clear();
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isAnalyzing = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('הניתוח לא הצליח. נסו שוב.')),
+        );
+    }
+  }
+
+  /// F2-7: skipped questions are left out of the overall score.
+  void _skip() {
+    _session!.skipCurrent();
+    _goToNextQuestion();
+  }
+
+  void _goToNextQuestion() {
+    final session = _session!;
+    if (session.isLast) {
+      // F2-9: after the last question, the summary replaces the interview.
+      Navigator.pushReplacementNamed(
+        context,
+        AppRoutes.summary,
+        arguments: session,
+      );
+      return;
+    }
+    setState(() {
+      session.moveNext();
+      _answerController.clear();
+    });
+  }
+
+  /// F2-11: progress is not saved yet, so leaving asks first.
+  Future<void> _confirmExit() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('לצאת מהראיון?'),
+        content: const Text('התשובות בראיון הזה עוד לא נשמרות.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('להישאר'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('לצאת'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final interview = ModalRoute.of(context)?.settings.arguments as Interview?;
-    if (interview == null) return const _MissingInterview();
+    final session = _session;
+    if (session == null) return const _MissingInterview();
 
-    final current = interview.questions.first;
-    return Scaffold(
-      appBar: AppBar(title: Text(interview.jobTitle)),
-      body: ResponsiveBody(
-        bottom: PrimaryButton(
-          label: 'שלח לניתוח',
-          onPressed: () => Navigator.pushNamed(context, AppRoutes.feedback),
-        ),
-        children: [
-          if (interview.requirements.isNotEmpty) ...[
-            _RequirementsCard(requirements: interview.requirements),
+    final interview = session.interview;
+    final hasUnsavedWork =
+        session.hasProgress || _answerController.text.trim().isNotEmpty;
+
+    return PopScope(
+      canPop: !hasUnsavedWork,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmExit();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(interview.jobTitle)),
+        body: ResponsiveBody(
+          bottom: _isAnalyzing
+              ? const _AnalyzingIndicator()
+              : PrimaryButton(
+                  label: 'שלח לניתוח',
+                  icon: Icons.send,
+                  onPressed: _canSubmit ? _submit : null,
+                ),
+          children: [
+            if (interview.requirements.isNotEmpty) ...[
+              _RequirementsCard(requirements: interview.requirements),
+              const SizedBox(height: 16),
+            ],
+            _QuestionCard(
+              question: session.current,
+              total: session.total,
+              textDirection: interview.language.textDirection,
+            ),
             const SizedBox(height: 16),
+            TextField(
+              key: const Key('answerField'),
+              controller: _answerController,
+              enabled: !_isAnalyzing,
+              minLines: 5,
+              maxLines: 12,
+              maxLength: maxAnswerLength,
+              keyboardType: TextInputType.multiline,
+              textDirection: interview.language.textDirection,
+              decoration: InputDecoration(
+                labelText: 'התשובה שלכם',
+                hintText: 'כתבו כאן את התשובה, כמו שהייתם אומרים אותה בראיון…',
+                alignLabelWithHint: true,
+                helperText: _wordsHint,
+                border: const OutlineInputBorder(),
+              ),
+              buildCounter: (
+                _, {
+                required currentLength,
+                required isFocused,
+                maxLength,
+              }) => Text('$_wordCount מילים'),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _isAnalyzing ? null : _skip,
+                icon: const Icon(Icons.skip_next),
+                label: const Text('דלג על השאלה'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            _AllQuestions(
+              session: session,
+              textDirection: interview.language.textDirection,
+            ),
           ],
-          _QuestionCard(
-            question: current,
-            total: interview.questions.length,
-            textDirection: interview.language.textDirection,
+        ),
+      ),
+    );
+  }
+}
+
+/// Replaces the main button while the answer is analyzed (F2-3).
+class _AnalyzingIndicator extends StatelessWidget {
+  const _AnalyzingIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      height: 52,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 3),
           ),
-          const SizedBox(height: 16),
-          const ScreenPlaceholder(
-            icon: Icons.edit_note,
-            title: 'התשובה שלכם',
-            description: 'מענה בהקלדה, דילוג על שאלה ושליחה לניתוח.',
-            requirements: ['FR-8', 'FR-17'],
-          ),
-          const SizedBox(height: 8),
-          _AllQuestions(
-            questions: interview.questions,
-            textDirection: interview.language.textDirection,
-          ),
+          SizedBox(width: 12),
+          Text('מנתח את התשובה…'),
         ],
       ),
     );
@@ -116,7 +332,10 @@ class _QuestionCard extends StatelessWidget {
                   style: theme.textTheme.labelLarge,
                 ),
                 const Spacer(),
-                _CategoryChip(category: question.category),
+                Chip(
+                  label: Text(question.category.label),
+                  visualDensity: VisualDensity.compact,
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -135,28 +354,16 @@ class _QuestionCard extends StatelessWidget {
   }
 }
 
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({required this.category});
-
-  final QuestionCategory category;
-
-  @override
-  Widget build(BuildContext context) {
-    return Chip(
-      label: Text(category.label),
-      visualDensity: VisualDensity.compact,
-    );
-  }
-}
-
+/// Every question with its status: current, answered (with score) or skipped.
 class _AllQuestions extends StatelessWidget {
-  const _AllQuestions({required this.questions, required this.textDirection});
+  const _AllQuestions({required this.session, required this.textDirection});
 
-  final List<Question> questions;
+  final InterviewSession session;
   final TextDirection textDirection;
 
   @override
   Widget build(BuildContext context) {
+    final questions = session.interview.questions;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
@@ -167,11 +374,22 @@ class _AllQuestions extends StatelessWidget {
             ListTile(
               leading: CircleAvatar(child: Text('${question.order}')),
               title: Text(question.text, textDirection: textDirection),
-              subtitle: Text(question.category.label),
+              subtitle: Text(_status(question)),
+              selected: question.order == session.current.order,
             ),
         ],
       ),
     );
+  }
+
+  String _status(Question question) {
+    if (session.isSkipped(question.order)) return 'דולגה';
+    final latest = session.latestFor(question.order);
+    if (latest != null) {
+      return 'נענתה · ציון ${latest.feedback.average.toStringAsFixed(1)}';
+    }
+    if (question.order == session.current.order) return 'שאלה נוכחית';
+    return question.category.label;
   }
 }
 

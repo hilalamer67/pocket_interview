@@ -5,10 +5,24 @@ import 'package:pocket_interview/app.dart';
 
 import 'test_data.dart';
 
+/// Types a good answer on S4 and sends it; ends on S5.
+Future<void> answer(WidgetTester tester) async {
+  final field = find.byKey(const Key('answerField'));
+  await tester.ensureVisible(field);
+  await tester.enterText(field, TestData.goodAnswerHe);
+  await tester.pump();
+  await tester.tap(find.text('שלח לניתוח'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('walks the interview flow S1 → S2 → S3 → S4 → S5 → S6 → S2', (
     tester,
   ) async {
+    // A tall phone screen, so S4's answer field is built without scrolling.
+    tester.view.physicalSize = const Size(420, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const PocketInterviewApp());
 
     // S1 welcome
@@ -29,8 +43,18 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('צור ראיון'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('שלח לניתוח'));
+
+    // Question 1: answer → S5 → next. Questions 2–5: skip. Question 6: answer.
+    await answer(tester);
+    await tester.tap(find.text('לשאלה הבאה'));
     await tester.pumpAndSettle();
+    for (var i = 2; i <= 5; i++) {
+      expect(find.text('שאלה $i מתוך 6'), findsOneWidget);
+      await tester.ensureVisible(find.text('דלג על השאלה'));
+      await tester.tap(find.text('דלג על השאלה'));
+      await tester.pumpAndSettle();
+    }
+    await answer(tester);
     await tester.tap(find.text('לסיכום הראיון'));
     await tester.pumpAndSettle();
     expect(find.text('סיכום הראיון'), findsOneWidget);
