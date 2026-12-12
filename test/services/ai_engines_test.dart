@@ -103,6 +103,7 @@ void main() {
       expect(result.interview!.questions, hasLength(3));
       // The screen tells the user the AI was not used.
       expect(result.usedBackup, isTrue);
+      expect(result.backupCause, isNotEmpty);
     });
 
     test('an AI interview is not marked as backup', () async {

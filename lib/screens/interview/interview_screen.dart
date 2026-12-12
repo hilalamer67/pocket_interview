@@ -1,17 +1,16 @@
-import '../../core/utils/server_errors.dart';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
 import '../../models/answer.dart';
 import '../../models/interview.dart';
 import '../../models/interview_result.dart';
-import '../../models/interview_settings.dart';
 import '../../models/interview_session.dart';
+import '../../models/interview_settings.dart';
 import '../../models/question.dart';
+import '../../services/ai_engines.dart';
 import '../../services/answer_analyzer.dart';
 import '../../services/app_settings.dart';
-import '../../services/ai_engines.dart';
+import '../../services/error_messages.dart';
 import '../../services/speech_transcriber.dart';
 import '../../services/voice_recorder.dart';
 import '../../state/app_scope.dart';
@@ -238,12 +237,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(
-              friendlyErrorMessage(
-                error,
-                fallback: 'הניתוח לא הצליח. נסו שוב.',
-              ),
-            ),
+            content: Text(explainError(error, action: 'הניתוח לא הצליח')),
           ),
         );
     }
@@ -273,19 +267,31 @@ class _InterviewScreenState extends State<InterviewScreen> {
     if (_isFinishing) return;
     setState(() => _isFinishing = true);
     final result = InterviewResult.fromSession(_session!);
-    var saveFailed = false;
+    String? saveError;
+    String? saveNotice;
     if (result.hasAnswers) {
+      final history = AppScope.readHistory(context);
       try {
-        await AppScope.readHistory(context).save(result);
-      } catch (_) {
-        saveFailed = true;
+        await history.save(result);
+        final offline = history.lastSaveOfflineReason;
+        if (offline != null) {
+          saveNotice =
+              'הראיון נשמר במכשיר בלבד ($offline). '
+              'הוא יעלה לחשבון אוטומטית כשהחיבור יחזור.';
+        }
+      } catch (error) {
+        saveError = explainError(error, action: 'לא הצלחנו לשמור את הראיון');
       }
     }
     if (!mounted) return;
     Navigator.pushReplacementNamed(
       context,
       AppRoutes.summary,
-      arguments: SummaryArgs(result: result, saveFailed: saveFailed),
+      arguments: SummaryArgs(
+        result: result,
+        saveError: saveError,
+        saveNotice: saveNotice,
+      ),
     );
   }
 

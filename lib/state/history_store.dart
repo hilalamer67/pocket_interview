@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/interview_result.dart';
+import '../services/cloud_interview_repository.dart';
+import '../services/error_messages.dart';
 import '../services/interview_repository.dart';
 
 /// The saved interviews the screens show, kept in step with the repository.
@@ -19,6 +21,31 @@ class HistoryStore extends ChangeNotifier {
   List<InterviewResult> get items => _items;
   bool get isLoaded => _isLoaded;
   bool get loadFailed => _loadFailed;
+
+  String? _loadError;
+
+  /// What went wrong when loading, for the user.
+  String? get loadError => _loadError;
+
+  /// Set when the list is only the copy on the device (the server could not
+  /// be reached), with the reason.
+  String? get offlineNotice {
+    final repository = _repository;
+    if (repository is! CloudInterviewRepository) return null;
+    final reason = repository.offlineReason;
+    if (reason == null) return null;
+    return 'לא הצלחנו להגיע לשרת ($reason), ולכן מוצגים הראיונות ששמורים '
+        'במכשיר.';
+  }
+
+  /// Why the last interview was saved only on the device, or null.
+  String? get lastSaveOfflineReason {
+    final repository = _repository;
+    return repository is CloudInterviewRepository
+        ? repository.lastSaveOfflineReason
+        : null;
+  }
+
   InterviewResult? get latest => _items.isEmpty ? null : _items.first;
 
   /// Oldest first, for the chart (FR-15).
@@ -41,9 +68,14 @@ class HistoryStore extends ChangeNotifier {
       if (repository != _repository) return; // switched account meanwhile
       _setItems(items);
       _loadFailed = false;
+      _loadError = null;
     } catch (error) {
       debugPrint('Could not load saved interviews: $error');
       _loadFailed = true;
+      _loadError = explainError(
+        error,
+        action: 'לא הצלחנו לטעון את הראיונות השמורים',
+      );
     }
     _isLoaded = true;
     notifyListeners();

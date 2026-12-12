@@ -41,9 +41,12 @@ enum AuthFailureKind {
 
 /// A sign-in problem, with the message the user sees (F6-3).
 class AuthFailure implements Exception {
-  const AuthFailure(this.kind);
+  const AuthFailure(this.kind, {this.code});
 
   final AuthFailureKind kind;
+
+  /// The server's error code, shown when the cause is not one we know.
+  final String? code;
 
   String get message => switch (kind) {
     AuthFailureKind.invalidCredentials => 'האימייל או הסיסמה שגויים.',
@@ -57,7 +60,10 @@ class AuthFailure implements Exception {
     AuthFailureKind.linkExpired => 'הקישור כבר לא בתוקף. בקשו קישור חדש.',
     AuthFailureKind.network => noConnectionMessage,
     AuthFailureKind.timeout => timeoutMessage,
-    AuthFailureKind.other => 'משהו השתבש. נסו שוב.',
+    AuthFailureKind.other =>
+      code == null
+          ? 'קרתה תקלה לא צפויה בהתחברות. נסו שוב.'
+          : 'שרת ההתחברות החזיר שגיאה (קוד $code). נסו שוב בעוד כמה דקות.',
   };
 
   @override
@@ -163,7 +169,7 @@ class SupabaseAuthService implements AuthService {
       throw const AuthFailure(AuthFailureKind.timeout);
     } on sb.AuthException catch (error) {
       debugPrint('Auth error: ${error.code} ${error.message}');
-      throw AuthFailure(kindOf(error));
+      throw AuthFailure(kindOf(error), code: error.code ?? error.statusCode);
     } catch (error) {
       // ClientException, SocketException and the like: no connection.
       debugPrint('Auth request failed: $error');

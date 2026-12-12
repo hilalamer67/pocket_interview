@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../core/utils/server_errors.dart';
 import '../models/interview_result.dart';
+import 'error_messages.dart';
 import 'interview_repository.dart';
 import 'prefs_interview_repository.dart';
 
@@ -88,6 +89,14 @@ class CloudInterviewRepository implements InterviewRepository {
   final PrefsInterviewRepository _cache;
   final SharedPreferencesAsync _prefs;
 
+  /// Why the last load showed only the copy on the device, or null when the
+  /// server answered.
+  String? offlineReason;
+
+  /// Why the last save reached only the device (it uploads later), or null
+  /// when it reached the server.
+  String? lastSaveOfflineReason;
+
   Future<Set<String>> _pending() async =>
       (await _prefs.getStringList(pendingKey) ?? const []).toSet();
 
@@ -109,8 +118,10 @@ class CloudInterviewRepository implements InterviewRepository {
       remote = await _remote.fetchAll();
     } catch (error) {
       debugPrint('Offline, showing the copy on the device: $error');
+      offlineReason = errorCause(error).cause;
       return local;
     }
+    offlineReason = null;
 
     // Upload what was saved here and never reached the server.
     final merged = {for (final r in remote) r.id: r};
@@ -136,10 +147,12 @@ class CloudInterviewRepository implements InterviewRepository {
   @override
   Future<void> save(InterviewResult result) async {
     await _cache.save(result);
+    lastSaveOfflineReason = null;
     try {
       await _remote.upsert(result);
     } catch (error) {
       debugPrint('Saved on the device only, will upload later: $error');
+      lastSaveOfflineReason = errorCause(error).cause;
       await _setPending({...await _pending(), result.id});
     }
   }

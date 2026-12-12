@@ -5,6 +5,7 @@ import '../../models/interview_settings.dart';
 import '../../models/question.dart';
 import '../../services/feedback_texts.dart';
 import '../../widgets/feedback_cards.dart';
+import '../../widgets/notice_banner.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/responsive_body.dart';
 
@@ -68,6 +69,14 @@ class FeedbackScreen extends StatelessWidget {
           ],
         ),
         children: [
+          if (feedback.backupCause != null) ...[
+            NoticeBanner(
+              message:
+                  'ה-AI לא זמין כרגע (${feedback.backupCause}), אז המשוב '
+                  'נבנה במצב בסיסי ופחות מדויק.',
+            ),
+            const SizedBox(height: 12),
+          ],
           _ScoreHeader(
             average: feedback.average,
             attemptNo: args.answer.attemptNo,

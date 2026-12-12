@@ -6,20 +6,33 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import '../core/utils/server_errors.dart';
 import '../models/cv_profile.dart';
 import 'ai_client.dart';
+import 'error_messages.dart';
 
-enum CvErrorKind { tooLarge, notPdf, notCv, unavailable }
+enum CvErrorKind { tooLarge, notPdf, notCv, unavailable, saveFailed }
 
 /// Why a CV could not be read, with the message the user sees (F5 §5).
 class CvException implements Exception {
-  const CvException(this.kind);
+  const CvException(this.kind, {this.source});
   final CvErrorKind kind;
+
+  /// The error behind [CvErrorKind.unavailable] and
+  /// [CvErrorKind.saveFailed], used to tell the user why.
+  final Object? source;
+
+  String get _because {
+    final source = this.source;
+    if (source == null) return 'בדקו את החיבור ונסו שוב.';
+    final c = errorCause(source);
+    return '${c.cause}. ${c.advice}'.trim();
+  }
 
   String get message => switch (kind) {
     CvErrorKind.tooLarge => 'הקובץ גדול מ-2MB. נסו קובץ קטן יותר.',
     CvErrorKind.notPdf => 'אפשר להעלות רק קובץ PDF.',
     CvErrorKind.notCv => 'לא הצלחנו לזהות קורות חיים בקובץ. נסו קובץ אחר.',
-    CvErrorKind.unavailable =>
-      'אי אפשר לקרוא את הקובץ כרגע. בדקו את החיבור ונסו שוב.',
+    CvErrorKind.unavailable => 'אי אפשר לקרוא את הקובץ כרגע: $_because',
+    CvErrorKind.saveFailed =>
+      'קורות החיים נקראו, אבל לא הצלחנו לשמור אותם בחשבון: $_because',
   };
 
   @override
@@ -63,7 +76,7 @@ class CvReader {
       });
     } on AiUnavailableException catch (error) {
       debugPrint('CV not read: $error');
-      throw const CvException(CvErrorKind.unavailable);
+      throw CvException(CvErrorKind.unavailable, source: error);
     }
     return parse(reply, fileName);
   }

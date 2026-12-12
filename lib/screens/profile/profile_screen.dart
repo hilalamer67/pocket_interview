@@ -1,7 +1,6 @@
-import '../../core/utils/server_errors.dart';
-
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/error_messages.dart';
 import '../../state/app_scope.dart';
 import '../../widgets/cv_card.dart';
 import '../../widgets/interview_tile.dart';
@@ -42,12 +41,7 @@ class ProfileScreen extends StatelessWidget {
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            friendlyErrorMessage(
-              error,
-              fallback: 'ההתנתקות לא הצליחה. נסו שוב.',
-            ),
-          ),
+          content: Text(explainError(error, action: 'ההתנתקות לא הצליחה')),
         ),
       );
     }
@@ -74,9 +68,7 @@ class ProfileScreen extends StatelessWidget {
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            friendlyErrorMessage(error, fallback: 'המחיקה לא הצליחה. נסו שוב.'),
-          ),
+          content: Text(explainError(error, action: 'המחיקה לא הצליחה')),
         ),
       );
     }

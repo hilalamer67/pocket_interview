@@ -1,5 +1,3 @@
-import '../core/utils/server_errors.dart';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../core/utils/formatters.dart';
 import '../services/app_settings.dart';
 import '../services/cv_service.dart';
+import '../services/error_messages.dart';
 import '../state/cv_store.dart';
 import 'interview_tile.dart';
+import 'notice_banner.dart';
 
 /// A file the user picked: its name and bytes.
 typedef PickedFile = ({String name, Uint8List bytes});
@@ -75,6 +75,17 @@ class CvCard extends StatelessWidget {
       file = await _pick();
     } catch (error) {
       debugPrint('File picker failed: $error');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'לא הצלחנו לפתוח את הקובץ. נסו שוב או בחרו קובץ אחר.',
+              ),
+            ),
+          );
+      }
       return;
     }
     if (file == null || !context.mounted) return; // cancelled
@@ -96,10 +107,7 @@ class CvCard extends StatelessWidget {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              friendlyErrorMessage(
-                error,
-                fallback: 'לא הצלחנו לשמור את קורות החיים. נסו שוב.',
-              ),
+              explainError(error, action: 'לא הצלחנו לשמור את קורות החיים'),
             ),
           ),
         );
@@ -125,12 +133,7 @@ class CvCard extends StatelessWidget {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(
-              friendlyErrorMessage(
-                error,
-                fallback: 'המחיקה לא הצליחה. נסו שוב.',
-              ),
-            ),
+            content: Text(explainError(error, action: 'המחיקה לא הצליחה')),
           ),
         );
     }
@@ -175,6 +178,8 @@ class CvCard extends StatelessWidget {
                       Text('קורא את קורות החיים…'),
                     ],
                   )
+                else if (cv == null && store.loadError != null)
+                  NoticeBanner(message: store.loadError!, isError: true)
                 else if (cv == null)
                   Text(
                     store.reader == null

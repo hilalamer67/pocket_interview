@@ -1,11 +1,10 @@
-import '../../core/utils/server_errors.dart';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
 import '../../models/interview_settings.dart';
 import '../../services/ai_engines.dart';
+import '../../services/error_messages.dart';
 import '../../services/question_generator.dart';
 import '../../state/app_scope.dart';
 import '../../widgets/primary_button.dart';
@@ -65,8 +64,17 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   }
 
   Future<void> _pasteFromClipboard() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = data?.text?.trim() ?? '';
+    final String text;
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      text = data?.text?.trim() ?? '';
+    } catch (_) {
+      // The browser can refuse access to the clipboard.
+      if (mounted) {
+        _showMessage('אין גישה ללוח. הדביקו את המודעה ידנית (Ctrl+V).');
+      }
+      return;
+    }
     if (!mounted) return;
     if (text.isEmpty) {
       _showMessage('אין טקסט בלוח');
@@ -102,8 +110,8 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
       setState(() => _isGenerating = false);
       if (result.usedBackup) {
         _showMessage(
-          'ה-AI לא זמין כרגע, אז השאלות נבנו במצב בסיסי. '
-          'אפשר לנסות שוב בעוד כמה דקות.',
+          'ה-AI לא זמין כרגע (${result.backupCause}), אז השאלות נבנו '
+          'במצב בסיסי. אפשר לנסות שוב בעוד כמה דקות.',
         );
       }
       await Navigator.pushNamed(
@@ -114,12 +122,7 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _isGenerating = false);
-      _showMessage(
-        friendlyErrorMessage(
-          error,
-          fallback: 'לא הצלחנו ליצור ראיון. נסו שוב.',
-        ),
-      );
+      _showMessage(explainError(error, action: 'לא הצלחנו ליצור ראיון'));
     }
   }
 

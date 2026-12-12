@@ -1,12 +1,12 @@
-import '../../core/utils/server_errors.dart';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/interview_result.dart';
+import '../../services/error_messages.dart';
 import '../../state/app_scope.dart';
 import '../../widgets/interview_tile.dart';
+import '../../widgets/notice_banner.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/responsive_body.dart';
 import '../../widgets/score_chart.dart';
@@ -33,9 +33,7 @@ class HistoryScreen extends StatelessWidget {
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            friendlyErrorMessage(error, fallback: 'המחיקה לא הצליחה. נסו שוב.'),
-          ),
+          content: Text(explainError(error, action: 'המחיקה לא הצליחה')),
         ),
       );
     }
@@ -69,7 +67,7 @@ class HistoryScreen extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             history.loadFailed
-                ? 'לא הצלחנו לטעון את הראיונות השמורים.'
+                ? history.loadError ?? 'לא הצלחנו לטעון את הראיונות השמורים.'
                 : 'כל ראיון שתסיימו יישמר כאן, עם הציון והמשוב.',
             textAlign: TextAlign.center,
           ),
@@ -85,6 +83,10 @@ class HistoryScreen extends StatelessWidget {
       children: [
         Text('היסטוריית ראיונות', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 12),
+        if (history.offlineNotice != null) ...[
+          NoticeBanner(message: history.offlineNotice!),
+          const SizedBox(height: 12),
+        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),

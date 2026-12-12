@@ -6,6 +6,7 @@ import '../models/interview_settings.dart';
 import '../models/question.dart';
 import 'ai_client.dart';
 import 'answer_analyzer.dart';
+import 'error_messages.dart';
 import 'local_answer_analyzer.dart';
 import 'local_question_generator.dart';
 import 'question_generator.dart';
@@ -45,7 +46,10 @@ class AiQuestionGenerator implements QuestionGenerator {
       final interview = backup.interview;
       return interview == null
           ? backup
-          : GenerationResult.success(interview, usedBackup: true);
+          : GenerationResult.success(
+              interview,
+              backupCause: errorCause(error).cause,
+            );
     }
   }
 
@@ -134,11 +138,12 @@ class AiAnswerAnalyzer implements AnswerAnalyzer {
       return parse(reply);
     } catch (error) {
       debugPrint('AI feedback unavailable, using the device: $error');
-      return fallback.analyze(
+      final backup = await fallback.analyze(
         interview: interview,
         question: question,
         answer: answer,
       );
+      return backup.withBackupCause(errorCause(error).cause);
     }
   }
 

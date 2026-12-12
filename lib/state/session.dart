@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import '../services/auth_service.dart';
 import '../services/cloud_interview_repository.dart';
-import '../services/interview_repository.dart';
 import '../services/cv_service.dart';
+import '../services/interview_repository.dart';
 import 'cv_store.dart';
 import 'history_store.dart';
 

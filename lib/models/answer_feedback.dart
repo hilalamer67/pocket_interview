@@ -10,6 +10,7 @@ class AnswerFeedback {
     required this.strengths,
     required this.improvements,
     required this.improvedAnswer,
+    this.backupCause,
   }) : contentScore = clampScore(contentScore),
        structureScore = clampScore(structureScore),
        clarityScore = clampScore(clarityScore),
@@ -32,6 +33,22 @@ class AnswerFeedback {
 
   /// A sample improved answer, built from the user's own sentences.
   final String improvedAnswer;
+
+  /// Why the AI could not give this feedback, when it was built on the
+  /// device instead. Shown to the user; not saved.
+  final String? backupCause;
+
+  /// The same feedback, marked as built on the device because of [cause].
+  AnswerFeedback withBackupCause(String cause) => AnswerFeedback(
+    contentScore: contentScore,
+    structureScore: structureScore,
+    clarityScore: clarityScore,
+    languageScore: languageScore,
+    strengths: strengths,
+    improvements: improvements,
+    improvedAnswer: improvedAnswer,
+    backupCause: cause,
+  );
 
   /// Mean of the four scores, rounded to one decimal.
   double get average {

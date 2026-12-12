@@ -8,6 +8,7 @@ import '../../models/question.dart';
 import '../../services/feedback_texts.dart';
 import '../../services/interview_summary_builder.dart';
 import '../../widgets/feedback_cards.dart';
+import '../../widgets/notice_banner.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/responsive_body.dart';
 import '../../widgets/screen_placeholder.dart';
@@ -17,14 +18,20 @@ class SummaryArgs {
   const SummaryArgs({
     required this.result,
     this.fromHistory = false,
-    this.saveFailed = false,
+    this.saveError,
+    this.saveNotice,
   });
 
   final InterviewResult result;
 
   /// Opened from S7 or S2 (Back returns there) rather than at the end of S4.
   final bool fromHistory;
-  final bool saveFailed;
+
+  /// Why the interview could not be saved at all, or null.
+  final String? saveError;
+
+  /// Saved, but only on the device for now (and why), or null.
+  final String? saveNotice;
 }
 
 /// S6 – interview summary (feature 3: FR-9, FR-14).
@@ -92,8 +99,11 @@ class SummaryScreen extends StatelessWidget {
     final direction = result.interview.language.textDirection;
     final weak = result.weakQuestions;
     return [
-      if (args.saveFailed) ...[
-        const _SaveFailedBanner(),
+      if (args.saveError != null) ...[
+        NoticeBanner(message: args.saveError!, isError: true),
+        const SizedBox(height: 12),
+      ] else if (args.saveNotice != null) ...[
+        NoticeBanner(message: args.saveNotice!),
         const SizedBox(height: 12),
       ],
       _ResultHeader(result: result),
@@ -146,25 +156,6 @@ class SummaryScreen extends StatelessWidget {
         style: Theme.of(context).textTheme.bodySmall,
       ),
     ];
-  }
-}
-
-class _SaveFailedBanner extends StatelessWidget {
-  const _SaveFailedBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      color: scheme.errorContainer,
-      child: ListTile(
-        leading: Icon(Icons.error_outline, color: scheme.onErrorContainer),
-        title: Text(
-          'לא הצלחנו לשמור את הראיון',
-          style: TextStyle(color: scheme.onErrorContainer),
-        ),
-      ),
-    );
   }
 }
 
