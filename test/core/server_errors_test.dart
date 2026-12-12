@@ -22,7 +22,6 @@ void main() {
     test('no connection', () {
       for (final error in [
         Exception('ClientException: Failed to fetch'),
-        Exception('SocketException: Connection refused'),
         Exception('Failed host lookup: example.com'),
       ]) {
         expect(
@@ -49,7 +48,7 @@ void main() {
       expect(
         errorCause(const sb.PostgrestException(message: 'boom', code: '500'))
             .cause,
-        'תקלה בשרת',
+        'תקלה פנימית בשרת (500)',
       );
     });
 
@@ -58,7 +57,7 @@ void main() {
           errorCause(AiUnavailableException(reason)).cause;
       expect(cause('timeout'), 'ה-AI לא ענה בזמן');
       expect(cause('status 429'), contains('המכסה'));
-      expect(cause('status 401'), 'פג תוקף ההתחברות');
+      expect(cause('status 401'), contains('פג תוקף ההתחברות'));
       expect(cause('status 503'), contains('עמוס'));
       expect(cause('unexpected reply'), contains('לא תקינה'));
     });
@@ -82,8 +81,81 @@ void main() {
     expect(const AuthFailure(AuthFailureKind.timeout).message, timeoutMessage);
     expect(
       const AuthFailure(AuthFailureKind.other, code: '500').message,
-      contains('קוד 500'),
+      contains('(500)'),
     );
+    expect(
+      AuthFailure(
+        AuthFailureKind.network,
+        source: Exception('HandshakeException: CERTIFICATE_VERIFY_FAILED'),
+      ).message,
+      contains('החיבור המאובטח'),
+    );
+  });
+
+  group('network problems each get their own explanation', () {
+    final cases = <String, String>{
+      'SocketException: Failed host lookup: x.supabase.co':
+          'אין חיבור לאינטרנט',
+      'SocketException: Network is unreachable': 'אין חיבור לאינטרנט',
+      'SocketException: Connection refused': 'השרת לא זמין',
+      'SocketException: Connection timed out': 'לקח יותר מדי זמן',
+      'HttpException: Connection reset by peer': 'נקטע באמצע',
+      'Connection closed before full header was received': 'נקטע באמצע',
+      'HandshakeException: CERTIFICATE_VERIFY_FAILED': 'החיבור המאובטח',
+      'ClientException: Failed to fetch': 'אין חיבור לאינטרנט, או שהשרת',
+      'Project paused': 'מושהה',
+    };
+    cases.forEach((text, expected) {
+      test(text, () {
+        expect(errorCause(Exception(text)).cause, contains(expected));
+      });
+    });
+  });
+
+  group('every HTTP status code is explained', () {
+    final cases = <int, String>{
+      400: 'לא הבין',
+      401: 'פג תוקף',
+      403: 'הרשאה',
+      404: 'לא מצא',
+      405: 'לא תומך',
+      408: 'יותר מדי זמן',
+      409: 'מתנגשים',
+      413: 'גדולים מדי',
+      422: 'לא קיבל',
+      429: 'יותר מדי בקשות',
+      500: 'תקלה פנימית',
+      502: 'תשובה שגויה',
+      503: 'עמוס',
+      504: 'לא קיבל תשובה בזמן',
+      540: 'מושהה',
+      418: 'דחה',
+      599: 'תקלה',
+    };
+    cases.forEach((status, expected) {
+      test('$status', () {
+        final c = httpStatusCause(status);
+        expect(c.cause, contains(expected));
+        expect(c.advice, isNotEmpty);
+      });
+    });
+
+    test('429 from the AI means the daily quota', () {
+      expect(httpStatusCause(429, ai: true).cause, contains('המכסה'));
+    });
+
+    test('a database error with an HTTP status uses it', () {
+      expect(
+        errorCause(const sb.PostgrestException(message: '', code: '503')).cause,
+        contains('עמוס'),
+      );
+      expect(
+        errorCause(
+          const sb.PostgrestException(message: 'Project paused', code: '540'),
+        ).cause,
+        contains('מושהה'),
+      );
+    });
   });
 
   test('a CV that could not be read says why', () {

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../core/utils/server_errors.dart';
+import 'error_messages.dart';
 
 /// The signed-in user (feature 6).
 @immutable
@@ -41,12 +42,35 @@ enum AuthFailureKind {
 
 /// A sign-in problem, with the message the user sees (F6-3).
 class AuthFailure implements Exception {
-  const AuthFailure(this.kind, {this.code});
+  const AuthFailure(this.kind, {this.code, this.source});
 
   final AuthFailureKind kind;
 
   /// The server's error code, shown when the cause is not one we know.
   final String? code;
+
+  /// The network error behind [AuthFailureKind.network], to say what
+  /// exactly happened (offline, interrupted, insecure…).
+  final Object? source;
+
+  String get _networkMessage {
+    final source = this.source;
+    final problem = source == null ? null : networkProblemOf(source);
+    if (problem == null) return noConnectionMessage;
+    final c = networkCause(problem);
+    return '${c.cause}. ${c.advice}';
+  }
+
+  String get _otherMessage {
+    final status = int.tryParse(code ?? '');
+    if (status != null) {
+      final c = httpStatusCause(status);
+      return 'ההתחברות נכשלה: ${c.cause}. ${c.advice}';
+    }
+    return code == null
+        ? 'קרתה תקלה לא צפויה בהתחברות. נסו שוב.'
+        : 'שרת ההתחברות החזיר שגיאה (קוד $code). נסו שוב בעוד כמה דקות.';
+  }
 
   String get message => switch (kind) {
     AuthFailureKind.invalidCredentials => 'האימייל או הסיסמה שגויים.',
@@ -58,12 +82,9 @@ class AuthFailure implements Exception {
     AuthFailureKind.samePassword => 'הסיסמה החדשה זהה לישנה. בחרו סיסמה אחרת.',
     AuthFailureKind.rateLimited => 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.',
     AuthFailureKind.linkExpired => 'הקישור כבר לא בתוקף. בקשו קישור חדש.',
-    AuthFailureKind.network => noConnectionMessage,
+    AuthFailureKind.network => _networkMessage,
     AuthFailureKind.timeout => timeoutMessage,
-    AuthFailureKind.other =>
-      code == null
-          ? 'קרתה תקלה לא צפויה בהתחברות. נסו שוב.'
-          : 'שרת ההתחברות החזיר שגיאה (קוד $code). נסו שוב בעוד כמה דקות.',
+    AuthFailureKind.other => _otherMessage,
   };
 
   @override
@@ -169,11 +190,18 @@ class SupabaseAuthService implements AuthService {
       throw const AuthFailure(AuthFailureKind.timeout);
     } on sb.AuthException catch (error) {
       debugPrint('Auth error: ${error.code} ${error.message}');
-      throw AuthFailure(kindOf(error), code: error.code ?? error.statusCode);
+      final kind = kindOf(error);
+      throw AuthFailure(
+        kind,
+        code: kind == AuthFailureKind.other
+            ? (error.statusCode ?? error.code)
+            : error.code,
+        source: error,
+      );
     } catch (error) {
       // ClientException, SocketException and the like: no connection.
       debugPrint('Auth request failed: $error');
-      throw const AuthFailure(AuthFailureKind.network);
+      throw AuthFailure(AuthFailureKind.network, source: error);
     }
   }
 
