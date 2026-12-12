@@ -4,7 +4,6 @@ import 'package:pocket_interview/app.dart';
 import 'package:pocket_interview/screens/welcome/welcome_screen.dart';
 import 'package:pocket_interview/services/auth_service.dart';
 import 'package:pocket_interview/services/interview_repository.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../fake_auth.dart';
 import '../result_factory.dart';
@@ -197,21 +196,14 @@ void main() {
     expect(find.text('ראיון חדש'), findsOneWidget); // signed in, home
   });
 
-  test('Supabase error codes map to Hebrew messages', () {
-    AuthFailureKind kind(String code, [String status = '400']) =>
-        SupabaseAuthService.kindOf(
-          sb.AuthApiException('x', code: code, statusCode: status),
-        );
-    expect(kind('invalid_credentials'), AuthFailureKind.invalidCredentials);
-    expect(kind('email_not_confirmed'), AuthFailureKind.emailNotConfirmed);
-    expect(kind('user_already_exists'), AuthFailureKind.alreadyRegistered);
-    expect(kind('over_email_send_rate_limit'), AuthFailureKind.rateLimited);
-    expect(kind('otp_expired'), AuthFailureKind.linkExpired);
-    expect(kind('anything', '429'), AuthFailureKind.rateLimited);
+  test('Firebase error codes map to Hebrew messages', () {
+    const kind = FirebaseAuthService.kindOf;
+    expect(kind('invalid-credential'), AuthFailureKind.invalidCredentials);
+    expect(kind('email-already-in-use'), AuthFailureKind.alreadyRegistered);
+    expect(kind('weak-password'), AuthFailureKind.weakPassword);
+    expect(kind('too-many-requests'), AuthFailureKind.rateLimited);
+    expect(kind('expired-action-code'), AuthFailureKind.linkExpired);
+    expect(kind('network-request-failed'), AuthFailureKind.network);
     expect(kind('anything'), AuthFailureKind.other);
-    expect(
-      SupabaseAuthService.kindOf(sb.AuthRetryableFetchException()),
-      AuthFailureKind.network,
-    );
   });
 }

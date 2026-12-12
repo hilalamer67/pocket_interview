@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 
 /// The signed-in user (feature 6).
 @immutable
@@ -60,7 +60,7 @@ class AuthFailure implements Exception {
   String toString() => 'AuthFailure($kind)';
 }
 
-/// Email and password accounts (FR-1). The app uses [SupabaseAuthService];
+/// Email and password accounts (FR-1). The app uses [FirebaseAuthService];
 /// tests use a fake. Every method throws [AuthFailure] on failure.
 abstract interface class AuthService {
   AppUser? get currentUser;
@@ -83,108 +83,91 @@ abstract interface class AuthService {
   Future<void> signOut();
 }
 
-class SupabaseAuthService implements AuthService {
-  SupabaseAuthService({sb.GoTrueClient? client})
-    : _auth = client ?? sb.Supabase.instance.client.auth;
+/// Firebase Authentication. A new account is signed in at once; a reset
+/// email leads to Firebase's own page for choosing a new password (F6-4).
+class FirebaseAuthService implements AuthService {
+  FirebaseAuthService({fb.FirebaseAuth? auth})
+    : _auth = auth ?? fb.FirebaseAuth.instance {
+    // Reset emails in Hebrew.
+    unawaited(_auth.setLanguageCode('he'));
+  }
 
-  final sb.GoTrueClient _auth;
-
-  /// Where the email links lead back to: the page the app runs on (web).
-  /// Must be listed in the project's allowed redirect URLs.
-  static String? get _redirectTo =>
-      kIsWeb ? Uri.base.replace(fragment: '', query: '').toString() : null;
+  final fb.FirebaseAuth _auth;
 
   @override
   AppUser? get currentUser => _toUser(_auth.currentUser);
 
+  /// Firebase reports the current state when listened to, then every change.
   @override
-  Stream<AuthEvent> get events => _auth.onAuthStateChange
-      .map(
-        (state) => switch (state.event) {
-          sb.AuthChangeEvent.signedIn => AuthEvent.signedIn,
-          sb.AuthChangeEvent.signedOut => AuthEvent.signedOut,
-          sb.AuthChangeEvent.passwordRecovery => AuthEvent.passwordRecovery,
-          _ => null,
-        },
-      )
-      .where((event) => event != null)
-      .cast<AuthEvent>();
+  Stream<AuthEvent> get events => _auth.authStateChanges().map(
+    (user) => user == null ? AuthEvent.signedOut : AuthEvent.signedIn,
+  );
 
   @override
   Future<SignUpOutcome> signUp({
     required String email,
     required String password,
   }) => _guard(() async {
-    final response = await _auth.signUp(
+    await _auth.createUserWithEmailAndPassword(
       email: email,
       password: password,
-      emailRedirectTo: _redirectTo,
     );
-    // With email confirmation on, an email that is already registered gets
-    // a user without identities instead of an error (no account probing).
-    final identities = response.user?.identities;
-    if (response.session == null && identities != null && identities.isEmpty) {
-      throw const AuthFailure(AuthFailureKind.alreadyRegistered);
-    }
-    return response.session != null
-        ? SignUpOutcome.signedIn
-        : SignUpOutcome.confirmEmail;
+    return SignUpOutcome.signedIn;
   });
 
   @override
   Future<void> signIn({required String email, required String password}) =>
-      _guard(() => _auth.signInWithPassword(email: email, password: password));
+      _guard(
+        () =>
+            _auth.signInWithEmailAndPassword(email: email, password: password),
+      );
 
   @override
   Future<void> sendPasswordReset(String email) =>
-      _guard(() => _auth.resetPasswordForEmail(email, redirectTo: _redirectTo));
+      _guard(() => _auth.sendPasswordResetEmail(email: email));
 
   @override
-  Future<void> updatePassword(String password) =>
-      _guard(() => _auth.updateUser(sb.UserAttributes(password: password)));
+  Future<void> updatePassword(String password) => _guard(() async {
+    final user = _auth.currentUser;
+    if (user == null) throw const AuthFailure(AuthFailureKind.other);
+    await user.updatePassword(password);
+  });
 
   @override
   Future<void> signOut() => _guard(() => _auth.signOut());
 
-  static AppUser? _toUser(sb.User? user) =>
-      user == null ? null : AppUser(id: user.id, email: user.email ?? '');
+  static AppUser? _toUser(fb.User? user) =>
+      user == null ? null : AppUser(id: user.uid, email: user.email ?? '');
 
   static Future<T> _guard<T>(Future<T> Function() action) async {
     try {
       return await action();
     } on AuthFailure {
       rethrow;
-    } on sb.AuthException catch (error) {
+    } on fb.FirebaseAuthException catch (error) {
       debugPrint('Auth error: ${error.code} ${error.message}');
-      throw AuthFailure(kindOf(error));
+      throw AuthFailure(kindOf(error.code));
     } catch (error) {
-      // ClientException, SocketException and the like: no connection.
       debugPrint('Auth request failed: $error');
       throw const AuthFailure(AuthFailureKind.network);
     }
   }
 
-  /// Maps Supabase's error codes to what the user is told.
+  /// Maps Firebase's error codes to what the user is told.
   @visibleForTesting
-  static AuthFailureKind kindOf(sb.AuthException error) {
-    if (error is sb.AuthRetryableFetchException) return AuthFailureKind.network;
-    if (error is sb.AuthWeakPasswordException) {
-      return AuthFailureKind.weakPassword;
-    }
-    return switch (error.code) {
-      'invalid_credentials' => AuthFailureKind.invalidCredentials,
-      'email_not_confirmed' => AuthFailureKind.emailNotConfirmed,
-      'user_already_exists' ||
-      'email_exists' => AuthFailureKind.alreadyRegistered,
-      'weak_password' => AuthFailureKind.weakPassword,
-      'same_password' => AuthFailureKind.samePassword,
-      'over_request_rate_limit' ||
-      'over_email_send_rate_limit' => AuthFailureKind.rateLimited,
-      'otp_expired' || 'flow_state_expired' => AuthFailureKind.linkExpired,
-      _ =>
-        error.statusCode == '429'
-            ? AuthFailureKind.rateLimited
-            : AuthFailureKind.other,
-    };
-  }
+  static AuthFailureKind kindOf(String code) => switch (code) {
+    'invalid-credential' ||
+    'invalid-login-credentials' ||
+    'wrong-password' ||
+    'user-not-found' ||
+    'invalid-email' => AuthFailureKind.invalidCredentials,
+    'email-already-in-use' => AuthFailureKind.alreadyRegistered,
+    'weak-password' ||
+    'password-does-not-meet-requirements' => AuthFailureKind.weakPassword,
+    'too-many-requests' => AuthFailureKind.rateLimited,
+    'expired-action-code' ||
+    'invalid-action-code' => AuthFailureKind.linkExpired,
+    'network-request-failed' => AuthFailureKind.network,
+    _ => AuthFailureKind.other,
+  };
 }

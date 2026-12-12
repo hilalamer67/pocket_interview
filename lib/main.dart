@@ -1,15 +1,15 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
-import 'core/config/supabase_config.dart';
+import 'core/config/firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Restores the saved session, so a signed-in user goes straight home.
-  await Supabase.initialize(
-    url: SupabaseConfig.url,
-    publishableKey: SupabaseConfig.publishableKey,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Waits until the saved sign-in is restored, so a signed-in user goes
+  // straight home.
+  await FirebaseAuth.instance.authStateChanges().first;
   runApp(const PocketInterviewApp());
 }

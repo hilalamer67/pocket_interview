@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/interview_result.dart';
 import 'interview_repository.dart';
@@ -14,25 +14,28 @@ abstract interface class RemoteInterviewStore {
   Future<void> deleteAll();
 }
 
-/// The `interviews` table in Supabase. Row-level security limits every
-/// request to the rows of the signed-in user (F6-6, NFR-4), so the queries
-/// do not filter by user themselves.
-class SupabaseInterviewStore implements RemoteInterviewStore {
-  SupabaseInterviewStore({sb.SupabaseClient? client})
-    : _client = client ?? sb.Supabase.instance.client;
+/// `users/{uid}/interviews` in Cloud Firestore. The security rules
+/// (firestore.rules) let every user reach only their own documents
+/// (F6-6, NFR-4).
+class FirestoreInterviewStore implements RemoteInterviewStore {
+  FirestoreInterviewStore(String uid, {FirebaseFirestore? firestore})
+    : _interviews = (firestore ?? FirebaseFirestore.instance)
+          .collection('users')
+          .doc(uid)
+          .collection('interviews');
 
-  static const String table = 'interviews';
-
-  final sb.SupabaseClient _client;
+  final CollectionReference<Map<String, dynamic>> _interviews;
 
   @override
   Future<List<InterviewResult>> fetchAll() async {
-    final rows = await _client.from(table).select('data');
+    final snapshot = await _interviews.get();
     final results = <InterviewResult>[];
-    for (final row in rows) {
+    for (final doc in snapshot.docs) {
       try {
         results.add(
-          InterviewResult.fromJson(row['data'] as Map<String, dynamic>),
+          InterviewResult.fromJson(
+            Map<String, dynamic>.from(doc.data()['data'] as Map),
+          ),
         );
       } catch (error) {
         debugPrint('Skipping a broken interview from the server: $error');
@@ -42,19 +45,24 @@ class SupabaseInterviewStore implements RemoteInterviewStore {
   }
 
   @override
-  Future<void> upsert(InterviewResult result) => _client.from(table).upsert({
-    'id': result.id,
-    'completed_at': result.completedAt.toUtc().toIso8601String(),
-    'data': result.toJson(),
-  }, onConflict: 'user_id,id');
+  Future<void> upsert(InterviewResult result) =>
+      _interviews.doc(result.id).set({
+        'completedAt': Timestamp.fromDate(result.completedAt),
+        'data': result.toJson(),
+      });
 
   @override
-  Future<void> delete(String id) => _client.from(table).delete().eq('id', id);
+  Future<void> delete(String id) => _interviews.doc(id).delete();
 
   @override
-  Future<void> deleteAll() =>
-      // PostgREST refuses a delete without a filter; RLS keeps it to the user.
-      _client.from(table).delete().neq('id', '');
+  Future<void> deleteAll() async {
+    final snapshot = await _interviews.get();
+    final batch = _interviews.firestore.batch();
+    for (final doc in snapshot.docs) {
+      batch.delete(doc.reference);
+    }
+    await batch.commit();
+  }
 }
 
 /// Interviews kept in the user's account, with a copy on the device so the

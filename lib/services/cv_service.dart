@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/cv_profile.dart';
 import 'ai_client.dart';
@@ -94,21 +94,23 @@ abstract interface class CvRepository {
   Future<void> delete();
 }
 
-/// The `cv_profiles` table; RLS keeps every user to their own row (F5-4).
-class SupabaseCvRepository implements CvRepository {
-  SupabaseCvRepository({sb.SupabaseClient? client})
-    : _client = client ?? sb.Supabase.instance.client;
+/// `users/{uid}/private/cv` in Cloud Firestore; the security rules keep
+/// every user to their own document (F5-4).
+class FirestoreCvRepository implements CvRepository {
+  FirestoreCvRepository(String uid, {FirebaseFirestore? firestore})
+    : _doc = (firestore ?? FirebaseFirestore.instance).doc(
+        'users/$uid/private/cv',
+      );
 
-  static const String table = 'cv_profiles';
-
-  final sb.SupabaseClient _client;
+  final DocumentReference<Map<String, dynamic>> _doc;
 
   @override
   Future<CvProfile?> load() async {
-    final row = await _client.from(table).select('data').maybeSingle();
-    if (row == null) return null;
+    final snapshot = await _doc.get();
+    final data = snapshot.data()?['data'];
+    if (data is! Map) return null;
     try {
-      return CvProfile.fromJson(row['data'] as Map<String, dynamic>);
+      return CvProfile.fromJson(Map<String, dynamic>.from(data));
     } catch (error) {
       debugPrint('Ignoring a broken CV summary: $error');
       return null;
@@ -116,16 +118,14 @@ class SupabaseCvRepository implements CvRepository {
   }
 
   @override
-  Future<void> save(CvProfile cv) => _client.from(table).upsert({
-    'file_name': cv.fileName,
+  Future<void> save(CvProfile cv) => _doc.set({
+    'fileName': cv.fileName,
     'data': cv.toJson(),
-    'updated_at': cv.updatedAt.toUtc().toIso8601String(),
-  }, onConflict: 'user_id');
+    'updatedAt': Timestamp.fromDate(cv.updatedAt),
+  });
 
   @override
-  Future<void> delete() =>
-      // PostgREST refuses a delete without a filter; RLS keeps it to the user.
-      _client.from(table).delete().not('user_id', 'is', null);
+  Future<void> delete() => _doc.delete();
 }
 
 /// Kept in memory only. Used in tests and when signed out.

@@ -170,7 +170,7 @@ void main() {
   });
 
   test('tests and signed-out users get the on-device engines', () {
-    expect(SupabaseAiClient.isAvailable, isFalse);
+    expect(GeminiAiClient.isAvailable, isFalse);
     expect(AiEngines.questionGenerator(), isA<LocalQuestionGenerator>());
     expect(AiEngines.answerAnalyzer(), isA<LocalAnswerAnalyzer>());
   });

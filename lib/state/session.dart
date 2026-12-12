@@ -58,7 +58,7 @@ class Session extends ChangeNotifier {
     switch (event) {
       case AuthEvent.signedIn:
         final user = auth.currentUser;
-        // Supabase also reports signedIn when a session is refreshed.
+        // Firebase also reports the current user when first listened to.
         if (user != null && user.id != _user?.id) _open(user);
       case AuthEvent.passwordRecovery:
         final user = auth.currentUser;

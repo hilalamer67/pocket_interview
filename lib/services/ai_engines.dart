@@ -165,11 +165,11 @@ class AiAnswerAnalyzer implements AnswerAnalyzer {
 /// The engines the screens use: the AI on the server when the user is
 /// signed in, otherwise (and in tests) the on-device rules.
 abstract final class AiEngines {
-  static QuestionGenerator questionGenerator() => SupabaseAiClient.isAvailable
-      ? AiQuestionGenerator(SupabaseAiClient())
+  static QuestionGenerator questionGenerator() => GeminiAiClient.isAvailable
+      ? AiQuestionGenerator(GeminiAiClient())
       : LocalQuestionGenerator();
 
-  static AnswerAnalyzer answerAnalyzer() => SupabaseAiClient.isAvailable
-      ? AiAnswerAnalyzer(SupabaseAiClient())
+  static AnswerAnalyzer answerAnalyzer() => GeminiAiClient.isAvailable
+      ? AiAnswerAnalyzer(GeminiAiClient())
       : LocalAnswerAnalyzer();
 }

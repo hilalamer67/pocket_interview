@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// Features 5 and 6 (NFR-4): every signed-in user reads and writes only
+// their own documents. Everything else is closed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // One document per finished interview.
+    match /users/{uid}/interviews/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && id.size() <= 100
+        && request.resource.data.keys().hasOnly(['completedAt', 'data'])
+        && request.resource.data.completedAt is timestamp
+        && request.resource.data.data is map;
+    }
+
+    // The CV summary (the PDF itself is never stored).
+    match /users/{uid}/private/cv {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['fileName', 'data', 'updatedAt'])
+        && request.resource.data.fileName is string
+        && request.resource.data.fileName.size() <= 200
+        && request.resource.data.data is map
+        && request.resource.data.updatedAt is timestamp;
+    }
+  }
+}

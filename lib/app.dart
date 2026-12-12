@@ -29,7 +29,7 @@ class PocketInterviewApp extends StatefulWidget {
     this.cvReader,
   });
 
-  /// Injected in tests; the app signs in with Supabase (feature 6).
+  /// Injected in tests; the app signs in with Firebase (feature 6).
   final AuthService? auth;
 
   /// Where a user's interviews are kept. Injected in tests; the app keeps
@@ -37,7 +37,7 @@ class PocketInterviewApp extends StatefulWidget {
   final InterviewRepository Function(AppUser user)? repositoryFor;
 
   /// Where a user's CV summary is kept, and who reads new CVs (feature 5).
-  /// Injected in tests; the app uses Supabase and the AI on the server.
+  /// Injected in tests; the app uses Firestore and Gemini.
   final CvRepository Function(AppUser user)? cvRepositoryFor;
   final CvReader? cvReader;
 
@@ -56,20 +56,20 @@ class _PocketInterviewAppState extends State<PocketInterviewApp> {
 
   late final Session _session = Session(
     cv: _cv,
-    // Without Supabase (tests), the CV stays in memory and cannot be read.
+    // Without Firebase (tests), the CV stays in memory and cannot be read.
     cvRepositoryFor:
         widget.cvRepositoryFor ??
-        (_) => SupabaseAiClient.isAvailable
-            ? SupabaseCvRepository()
+        (user) => GeminiAiClient.isAvailable
+            ? FirestoreCvRepository(user.id)
             : InMemoryCvRepository(),
     cvReaderFor: (_) =>
         widget.cvReader ??
-        (SupabaseAiClient.isAvailable ? CvReader(SupabaseAiClient()) : null),
-    auth: widget.auth ?? SupabaseAuthService(),
+        (GeminiAiClient.isAvailable ? CvReader(GeminiAiClient()) : null),
+    auth: widget.auth ?? FirebaseAuthService(),
     history: _history,
     repositoryFor:
         widget.repositoryFor ??
-        (_) => CloudInterviewRepository(SupabaseInterviewStore()),
+        (user) => CloudInterviewRepository(FirestoreInterviewStore(user.id)),
   );
 
   late bool _wasSignedIn;
