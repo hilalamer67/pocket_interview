@@ -1,3 +1,5 @@
+import '../core/utils/server_errors.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,6 +90,19 @@ class CvCard extends StatelessWidget {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(
+                error,
+                fallback: 'לא הצלחנו לשמור את קורות החיים. נסו שוב.',
+              ),
+            ),
+          ),
+        );
     }
   }
 
@@ -105,11 +120,18 @@ class CvCard extends StatelessWidget {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text('קורות החיים נמחקו')));
-    } catch (_) {
+    } catch (error) {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('המחיקה לא הצליחה. נסו שוב.')),
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(
+                error,
+                fallback: 'המחיקה לא הצליחה. נסו שוב.',
+              ),
+            ),
+          ),
         );
     }
   }

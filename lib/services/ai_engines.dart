@@ -38,7 +38,14 @@ class AiQuestionGenerator implements QuestionGenerator {
       return parse(reply, settings, forceGeneral: forceGeneral);
     } catch (error) {
       debugPrint('AI questions unavailable, using the device: $error');
-      return fallback.generate(settings, forceGeneral: forceGeneral);
+      final backup = await fallback.generate(
+        settings,
+        forceGeneral: forceGeneral,
+      );
+      final interview = backup.interview;
+      return interview == null
+          ? backup
+          : GenerationResult.success(interview, usedBackup: true);
     }
   }
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../core/utils/server_errors.dart';
 import '../models/cv_profile.dart';
 import 'ai_client.dart';
 
@@ -105,7 +106,11 @@ class SupabaseCvRepository implements CvRepository {
 
   @override
   Future<CvProfile?> load() async {
-    final row = await _client.from(table).select('data').maybeSingle();
+    final row = await _client
+        .from(table)
+        .select('data')
+        .maybeSingle()
+        .timeout(serverTimeout);
     if (row == null) return null;
     try {
       return CvProfile.fromJson(row['data'] as Map<String, dynamic>);
@@ -116,16 +121,23 @@ class SupabaseCvRepository implements CvRepository {
   }
 
   @override
-  Future<void> save(CvProfile cv) => _client.from(table).upsert({
-    'file_name': cv.fileName,
-    'data': cv.toJson(),
-    'updated_at': cv.updatedAt.toUtc().toIso8601String(),
-  }, onConflict: 'user_id');
+  Future<void> save(CvProfile cv) => _client
+      .from(table)
+      .upsert({
+        'file_name': cv.fileName,
+        'data': cv.toJson(),
+        'updated_at': cv.updatedAt.toUtc().toIso8601String(),
+      }, onConflict: 'user_id')
+      .timeout(serverTimeout);
 
   @override
   Future<void> delete() =>
       // PostgREST refuses a delete without a filter; RLS keeps it to the user.
-      _client.from(table).delete().not('user_id', 'is', null);
+      _client
+          .from(table)
+          .delete()
+          .not('user_id', 'is', null)
+          .timeout(serverTimeout);
 }
 
 /// Kept in memory only. Used in tests and when signed out.

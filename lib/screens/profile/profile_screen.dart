@@ -1,3 +1,5 @@
+import '../../core/utils/server_errors.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/app_scope.dart';
@@ -37,9 +39,16 @@ class ProfileScreen extends StatelessWidget {
     try {
       // The app returns to S1 by itself.
       await AppScope.sessionOf(context).signOut();
-    } catch (_) {
+    } catch (error) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('ההתנתקות לא הצליחה. נסו שוב.')),
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(
+              error,
+              fallback: 'ההתנתקות לא הצליחה. נסו שוב.',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -62,9 +71,13 @@ class ProfileScreen extends StatelessWidget {
       // F5-8: the CV goes too.
       if (cv != null && cv.hasCv) await cv.delete();
       messenger.showSnackBar(const SnackBar(content: Text('כל הנתונים נמחקו')));
-    } catch (_) {
+    } catch (error) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('המחיקה לא הצליחה. נסו שוב.')),
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(error, fallback: 'המחיקה לא הצליחה. נסו שוב.'),
+          ),
+        ),
       );
     }
   }

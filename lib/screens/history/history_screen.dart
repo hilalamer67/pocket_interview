@@ -1,3 +1,5 @@
+import '../../core/utils/server_errors.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
@@ -28,9 +30,13 @@ class HistoryScreen extends StatelessWidget {
     try {
       await AppScope.readHistory(context).delete(result.id);
       messenger.showSnackBar(const SnackBar(content: Text('הראיון נמחק')));
-    } catch (_) {
+    } catch (error) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('המחיקה לא הצליחה. נסו שוב.')),
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(error, fallback: 'המחיקה לא הצליחה. נסו שוב.'),
+          ),
+        ),
       );
     }
   }

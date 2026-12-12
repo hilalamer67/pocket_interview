@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../core/utils/server_errors.dart';
+
 /// The signed-in user (feature 6).
 @immutable
 class AppUser {
@@ -33,6 +35,7 @@ enum AuthFailureKind {
   rateLimited,
   linkExpired,
   network,
+  timeout,
   other,
 }
 
@@ -52,7 +55,8 @@ class AuthFailure implements Exception {
     AuthFailureKind.samePassword => 'הסיסמה החדשה זהה לישנה. בחרו סיסמה אחרת.',
     AuthFailureKind.rateLimited => 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.',
     AuthFailureKind.linkExpired => 'הקישור כבר לא בתוקף. בקשו קישור חדש.',
-    AuthFailureKind.network => 'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.',
+    AuthFailureKind.network => noConnectionMessage,
+    AuthFailureKind.timeout => timeoutMessage,
     AuthFailureKind.other => 'משהו השתבש. נסו שוב.',
   };
 
@@ -151,9 +155,12 @@ class SupabaseAuthService implements AuthService {
 
   static Future<T> _guard<T>(Future<T> Function() action) async {
     try {
-      return await action();
+      return await action().timeout(serverTimeout);
     } on AuthFailure {
       rethrow;
+    } on TimeoutException {
+      debugPrint('Auth request timed out');
+      throw const AuthFailure(AuthFailureKind.timeout);
     } on sb.AuthException catch (error) {
       debugPrint('Auth error: ${error.code} ${error.message}');
       throw AuthFailure(kindOf(error));

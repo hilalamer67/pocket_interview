@@ -101,6 +101,16 @@ void main() {
         fallback: local,
       ).generate(settings);
       expect(result.interview!.questions, hasLength(3));
+      // The screen tells the user the AI was not used.
+      expect(result.usedBackup, isTrue);
+    });
+
+    test('an AI interview is not marked as backup', () async {
+      final result = await AiQuestionGenerator(
+        FakeAiClient(questionsReply()),
+        fallback: local,
+      ).generate(settings);
+      expect(result.usedBackup, isFalse);
     });
   });
 

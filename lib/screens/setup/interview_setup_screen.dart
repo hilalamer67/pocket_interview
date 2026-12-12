@@ -1,3 +1,5 @@
+import '../../core/utils/server_errors.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -98,15 +100,26 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
         return;
       }
       setState(() => _isGenerating = false);
+      if (result.usedBackup) {
+        _showMessage(
+          'ה-AI לא זמין כרגע, אז השאלות נבנו במצב בסיסי. '
+          'אפשר לנסות שוב בעוד כמה דקות.',
+        );
+      }
       await Navigator.pushNamed(
         context,
         AppRoutes.interview,
         arguments: result.interview,
       );
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _isGenerating = false);
-      _showMessage('לא הצלחנו ליצור ראיון. נסו שוב.');
+      _showMessage(
+        friendlyErrorMessage(
+          error,
+          fallback: 'לא הצלחנו ליצור ראיון. נסו שוב.',
+        ),
+      );
     }
   }
 

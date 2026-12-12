@@ -1,3 +1,5 @@
+import '../../core/utils/server_errors.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
@@ -229,13 +231,20 @@ class _InterviewScreenState extends State<InterviewScreen> {
         // "ענה שוב", or Back from S5: same question, empty field (F2-8).
         _clearAnswer();
       }
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _isAnalyzing = false);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('הניתוח לא הצליח. נסו שוב.')),
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(
+                error,
+                fallback: 'הניתוח לא הצליח. נסו שוב.',
+              ),
+            ),
+          ),
         );
     }
   }

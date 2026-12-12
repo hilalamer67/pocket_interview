@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../core/utils/server_errors.dart';
 import '../models/interview_result.dart';
 import 'interview_repository.dart';
 import 'prefs_interview_repository.dart';
@@ -27,7 +28,10 @@ class SupabaseInterviewStore implements RemoteInterviewStore {
 
   @override
   Future<List<InterviewResult>> fetchAll() async {
-    final rows = await _client.from(table).select('data');
+    final rows = await _client
+        .from(table)
+        .select('data')
+        .timeout(serverTimeout);
     final results = <InterviewResult>[];
     for (final row in rows) {
       try {
@@ -42,19 +46,23 @@ class SupabaseInterviewStore implements RemoteInterviewStore {
   }
 
   @override
-  Future<void> upsert(InterviewResult result) => _client.from(table).upsert({
-    'id': result.id,
-    'completed_at': result.completedAt.toUtc().toIso8601String(),
-    'data': result.toJson(),
-  }, onConflict: 'user_id,id');
+  Future<void> upsert(InterviewResult result) => _client
+      .from(table)
+      .upsert({
+        'id': result.id,
+        'completed_at': result.completedAt.toUtc().toIso8601String(),
+        'data': result.toJson(),
+      }, onConflict: 'user_id,id')
+      .timeout(serverTimeout);
 
   @override
-  Future<void> delete(String id) => _client.from(table).delete().eq('id', id);
+  Future<void> delete(String id) =>
+      _client.from(table).delete().eq('id', id).timeout(serverTimeout);
 
   @override
   Future<void> deleteAll() =>
       // PostgREST refuses a delete without a filter; RLS keeps it to the user.
-      _client.from(table).delete().neq('id', '');
+      _client.from(table).delete().neq('id', '').timeout(serverTimeout);
 }
 
 /// Interviews kept in the user's account, with a copy on the device so the

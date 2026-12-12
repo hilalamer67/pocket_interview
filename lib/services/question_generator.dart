@@ -3,15 +3,23 @@ import '../models/interview_settings.dart';
 
 /// Result of building an interview from a job ad.
 class GenerationResult {
-  const GenerationResult.success(Interview this.interview) : jobDetected = true;
+  const GenerationResult.success(
+    Interview this.interview, {
+    this.usedBackup = false,
+  }) : jobDetected = true;
 
   /// The text did not look like a job ad (PRD section 09, "לא זוהתה משרה").
   const GenerationResult.noJobDetected()
     : interview = null,
-      jobDetected = false;
+      jobDetected = false,
+      usedBackup = false;
 
   final Interview? interview;
   final bool jobDetected;
+
+  /// True when the AI could not answer and the questions were built on the
+  /// device instead, so the screen can tell the user.
+  final bool usedBackup;
 }
 
 /// Builds interview questions from a job ad (FR-4).
