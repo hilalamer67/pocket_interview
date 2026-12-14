@@ -121,7 +121,7 @@
 | `lib/core/config/supabase_config.dart` | כתובת הפרויקט והמפתח הציבורי |
 | `lib/services/auth_service.dart` | הממשק `AuthService` והמימוש על Supabase; תרגום שגיאות |
 | `lib/services/cloud_interview_repository.dart` | שמירה בענן, עם עותק מקומי |
-| `lib/state/auth_store.dart` | מצב החיבור, ומעבר בין מסכים |
+| `lib/state/session.dart` | מצב החיבור, ומעבר בין מסכים |
 | `lib/screens/welcome/welcome_screen.dart` | S1: התחברות, הרשמה, שכחתי סיסמה |
 | `lib/screens/welcome/new_password_dialog.dart` | סיסמה חדשה אחרי קישור האיפוס |
 | `lib/screens/profile/profile_screen.dart` | S8: אימייל והתנתקות |
