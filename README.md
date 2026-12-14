@@ -42,6 +42,16 @@ flutter pub get
 flutter run -d chrome      # או: flutter run  (אמולטור/טלפון מחובר)
 ```
 
+**פקודות הרצה מוכנות** (מריצים מתוך תיקיית הפרויקט):
+
+| מה | Linux / Mac | Windows |
+|---|---|---|
+| פתיחה ב-Chrome | `./run-chrome.sh` | `run-chrome.bat` |
+| פתיחה באנדרואיד | `./run-android.sh` | `run-android.bat` |
+| פתיחה בשניהם ביחד | `./run-both.sh` | `run-both.bat` |
+
+פקודת האנדרואיד משתמשת בטלפון מחובר (עם USB debugging) או באמולטור שכבר פתוח. אם אין, היא מפעילה את האמולטור הראשון שמוגדר ב-Android Studio (Device Manager) ומחכה שיעלה. בפתיחה בשניהם, Chrome רץ ברקע (ב-Windows: בחלון נפרד) ואנדרואיד בחלון הנוכחי; `r` מרענן את האפליקציה ו-`q` סוגר.
+
 האפליקציה נבדקה ב-Chrome ובאנדרואיד (אמולטור Pixel 9). לבניית קובץ התקנה לאנדרואיד: `flutter build apk`. בנייה ל-iPhone דורשת מחשב Mac עם Xcode. בדיקה שרצה על המכשיר עצמו (למשל הקלדה בעברית בממשק הניהול): `flutter test integration_test -d <מכשיר>`.
 
 בדיקות ואיכות קוד:
