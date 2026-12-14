@@ -202,7 +202,7 @@ void main() {
       await _tapStart(tester);
       await tester.pump();
       expect(
-        find.text('המענה בקול לא נתמך במכשיר הזה. אפשר לענות בהקלדה.'),
+        find.textContaining('אין במכשיר הזה שירות זיהוי דיבור'),
         findsOneWidget,
       );
       expect(

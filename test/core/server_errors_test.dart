@@ -62,6 +62,21 @@ void main() {
       expect(cause('unexpected reply'), contains('לא תקינה'));
     });
 
+    test('AI on Android without internet names the cause', () {
+      String cause(String reason) =>
+          errorCause(AiUnavailableException(reason)).cause;
+      // What Supabase reports on Android when DNS fails (status 0).
+      expect(
+        cause(
+          "network: ClientException with SocketException: Failed host "
+          "lookup: 'x.supabase.co' (OS Error: No address associated with "
+          'hostname, errno = 7) ',
+        ),
+        'אין חיבור לאינטרנט',
+      );
+      expect(cause('network: something else '), 'אין חיבור לשירות ה-AI');
+    });
+
     test('bad data from the server', () {
       expect(
         errorCause(const FormatException('x')).cause,

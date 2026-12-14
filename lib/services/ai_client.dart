@@ -57,7 +57,13 @@ class SupabaseAiClient implements AiClient {
       rethrow;
     } on sb.FunctionException catch (error) {
       debugPrint('AI function error ${error.status}: ${error.details}');
-      throw AiUnavailableException('status ${error.status}');
+      // Status 0: the request never reached the server (no internet, DNS,
+      // connection reset...). Keep the details so the cause can be named.
+      throw AiUnavailableException(
+        error.status == 0
+            ? 'network: ${error.details} ${error.reasonPhrase ?? ''}'
+            : 'status ${error.status}',
+      );
     } on TimeoutException {
       throw const AiUnavailableException('timeout');
     } catch (error) {

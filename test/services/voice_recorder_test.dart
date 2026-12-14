@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_interview/screens/interview/interview_screen.dart';
 import 'package:pocket_interview/services/speech_transcriber.dart';
 import 'package:pocket_interview/services/voice_recorder.dart';
 
@@ -116,8 +117,33 @@ void main() {
     expect(kind('error_permission'), SpeechErrorKind.permissionDenied);
     expect(kind('no-speech'), SpeechErrorKind.noSpeech);
     expect(kind('error_no_match'), SpeechErrorKind.noSpeech);
-    expect(kind('audio-capture'), SpeechErrorKind.unavailable);
+    expect(kind('audio-capture'), SpeechErrorKind.microphone);
+    expect(kind('error_audio_error'), SpeechErrorKind.microphone);
     expect(kind('network'), SpeechErrorKind.network);
-    expect(kind('aborted'), SpeechErrorKind.other);
+    expect(kind('error_network_timeout'), SpeechErrorKind.network);
+    expect(kind('error_server'), SpeechErrorKind.server);
+    expect(kind('error_server_disconnected'), SpeechErrorKind.server);
+    expect(kind('error_client'), SpeechErrorKind.serviceFailed);
+    expect(kind('error_recognizer_busy'), SpeechErrorKind.busy);
+    expect(kind('error_language_unavailable'), SpeechErrorKind.language);
+    expect(kind('language-not-supported'), SpeechErrorKind.language);
+    expect(kind('error_too_many_requests'), SpeechErrorKind.tooManyRequests);
+    expect(
+      kind('error_insufficient_permissions'),
+      SpeechErrorKind.permissionDenied,
+    );
+    expect(kind('error_speech_timeout'), SpeechErrorKind.noSpeech);
+    expect(kind('aborted'), SpeechErrorKind.aborted);
+    expect(kind('something_new'), SpeechErrorKind.other);
+  });
+
+  test('every voice error message says why the recording failed', () {
+    for (final kind in [...SpeechErrorKind.values, null]) {
+      final message = voiceErrorMessage(kind);
+      expect(message, isNotEmpty, reason: '$kind');
+      if (kind != SpeechErrorKind.aborted) {
+        expect(message, contains(':'), reason: '$kind has no cause');
+      }
+    }
   });
 }

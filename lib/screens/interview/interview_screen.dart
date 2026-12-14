@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
@@ -167,15 +168,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
       _ when result.text.isNotEmpty && result.reachedLimit =>
         'עברו 3 דקות, וההקלטה נעצרה. בדקו את התמליל לפני השליחה.',
       _ when result.text.isNotEmpty => 'בדקו ותקנו את התמליל לפני השליחה.',
-      SpeechErrorKind.unavailable =>
-        'המענה בקול לא נתמך במכשיר הזה. אפשר לענות בהקלדה.',
-      SpeechErrorKind.permissionDenied =>
-        'אין הרשאה למיקרופון. אפשרו אותה בהגדרות הדפדפן ונסו שוב.',
-      SpeechErrorKind.network =>
-        'אין חיבור לשירות זיהוי הדיבור. בדקו את החיבור ונסו שוב.',
-      SpeechErrorKind.noSpeech ||
-      null => 'לא זוהה דיבור. נסו שוב קרוב יותר למיקרופון.',
-      SpeechErrorKind.other => 'ההקלטה לא הצליחה. נסו שוב, או ענו בהקלדה.',
+      SpeechErrorKind? kind => voiceErrorMessage(kind),
     };
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -583,4 +576,32 @@ class _MissingInterview extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What went wrong with a voice answer, and what to do (F4, section 5).
+String voiceErrorMessage(SpeechErrorKind? kind) {
+  final browser = kIsWeb;
+  return switch (kind) {
+    SpeechErrorKind.unavailable =>
+      'ההקלטה לא הצליחה: אין במכשיר הזה שירות זיהוי דיבור. אפשר לענות בהקלדה.',
+    SpeechErrorKind.permissionDenied =>
+      browser
+          ? 'ההקלטה לא הצליחה: אין הרשאה למיקרופון. אפשרו אותה בהגדרות הדפדפן ונסו שוב.'
+          : 'ההקלטה לא הצליחה: אין הרשאה למיקרופון. אפשרו אותה בהגדרות המכשיר (אפליקציות ← ראיון בכיס ← הרשאות) ונסו שוב.',
+    SpeechErrorKind.microphone => 'ההקלטה לא הצליחה: המיקרופון לא זמין, אולי אפליקציה אחרת משתמשת בו. סגרו אותה ונסו שוב.',
+    SpeechErrorKind.network => 'ההקלטה לא הצליחה: אין חיבור לשירות זיהוי הדיבור. בדקו את החיבור לאינטרנט ונסו שוב.',
+    SpeechErrorKind.server => 'ההקלטה לא הצליחה: תקלה בשרת זיהוי הדיבור. נסו שוב בעוד רגע, או ענו בהקלדה.',
+    SpeechErrorKind.serviceFailed =>
+      browser
+          ? 'ההקלטה לא הצליחה: שירות זיהוי הדיבור של הדפדפן נכשל. נסו שוב, או ענו בהקלדה.'
+          : 'ההקלטה לא הצליחה: שירות זיהוי הדיבור במכשיר נכשל, למשל כי חבילת השפה לא הורדה. בדקו שאפליקציית Google מעודכנת, או ענו בהקלדה.',
+    SpeechErrorKind.busy =>
+      'ההקלטה לא הצליחה: שירות זיהוי הדיבור עסוק בבקשה אחרת. חכו רגע ונסו שוב.',
+    SpeechErrorKind.language => 'ההקלטה לא הצליחה: שפת הראיון לא זמינה לזיהוי דיבור במכשיר הזה. הורידו אותה בהגדרות השפה של המכשיר, או ענו בהקלדה.',
+    SpeechErrorKind.tooManyRequests => 'ההקלטה לא הצליחה: היו יותר מדי בקשות לזיהוי דיבור בזמן קצר. חכו דקה ונסו שוב.',
+    SpeechErrorKind.aborted => 'ההקלטה נעצרה לפני שהסתיימה. נסו שוב.',
+    SpeechErrorKind.noSpeech ||
+    null => 'ההקלטה לא הצליחה: לא זוהה דיבור. נסו שוב קרוב יותר למיקרופון.',
+    SpeechErrorKind.other => 'ההקלטה לא הצליחה: שירות זיהוי הדיבור החזיר שגיאה לא מוכרת. נסו שוב, או ענו בהקלדה.',
+  };
 }

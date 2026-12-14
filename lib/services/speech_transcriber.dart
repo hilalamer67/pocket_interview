@@ -17,6 +17,28 @@ enum SpeechErrorKind {
   /// The recognition service could not be reached.
   network,
 
+  /// The microphone could not record (another app may be using it).
+  microphone,
+
+  /// The speech service on the device failed, e.g. its language pack is
+  /// missing (Android `error_client`).
+  serviceFailed,
+
+  /// The speech service is busy with another request.
+  busy,
+
+  /// The interview language is not available for speech recognition.
+  language,
+
+  /// The speech server answered with an error.
+  server,
+
+  /// Too many recognition requests in a short time.
+  tooManyRequests,
+
+  /// The recording was stopped before it finished.
+  aborted,
+
   other,
 }
 
@@ -110,20 +132,29 @@ class DeviceSpeechTranscriber implements SpeechTranscriber {
 
   /// Maps the platform's error message (Android, iOS or the browser).
   @visibleForTesting
+  ///
+  /// Android: `error_*` codes of SpeechRecognizer. Browser: Web Speech API
+  /// error names (`not-allowed`, `no-speech`, `audio-capture`...).
   static SpeechErrorKind kindOf(String message) {
     final m = message.toLowerCase();
-    if (m.contains('permission') || m.contains('not-allowed')) {
+    if (m.contains('permission') ||
+        m.contains('not-allowed') ||
+        m.contains('service-not-allowed')) {
       return SpeechErrorKind.permissionDenied;
-    }
-    if (m.contains('audio-capture') || m.contains('audio')) {
-      return SpeechErrorKind.unavailable;
     }
     if (m.contains('no_match') ||
         m.contains('no-speech') ||
         m.contains('speech_timeout')) {
       return SpeechErrorKind.noSpeech;
     }
+    if (m.contains('audio')) return SpeechErrorKind.microphone;
+    if (m.contains('language')) return SpeechErrorKind.language;
+    if (m.contains('too_many')) return SpeechErrorKind.tooManyRequests;
+    if (m.contains('busy')) return SpeechErrorKind.busy;
     if (m.contains('network')) return SpeechErrorKind.network;
+    if (m.contains('server')) return SpeechErrorKind.server;
+    if (m.contains('client')) return SpeechErrorKind.serviceFailed;
+    if (m.contains('aborted')) return SpeechErrorKind.aborted;
     return SpeechErrorKind.other;
   }
 }

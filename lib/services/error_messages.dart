@@ -162,6 +162,12 @@ ErrorCause _aiCause(String reason) {
   }
   final network = networkProblemOf(reason);
   if (network != null) return networkCause(network);
+  if (r.startsWith('network')) {
+    return const ErrorCause(
+      'אין חיבור לשירות ה-AI',
+      'בדקו את החיבור לאינטרנט ונסו שוב.',
+    );
+  }
   return const ErrorCause('שירות ה-AI לא זמין כרגע', 'נסו שוב בעוד כמה דקות.');
 }
 
