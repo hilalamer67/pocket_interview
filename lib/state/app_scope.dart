@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../services/admin_service.dart';
 import 'cv_store.dart';
 import 'history_store.dart';
 import 'session.dart';
@@ -12,6 +13,7 @@ class AppScope extends InheritedNotifier<HistoryStore> {
     required HistoryStore history,
     this.session,
     this.cv,
+    this.admin,
     required super.child,
   }) : super(notifier: history);
 
@@ -20,6 +22,13 @@ class AppScope extends InheritedNotifier<HistoryStore> {
 
   /// The user's CV (feature 5). Null in tests of single screens.
   final CvStore? cv;
+
+  /// The content manager's data (feature 8). Null in tests of single
+  /// screens.
+  final AdminRepository? admin;
+
+  static AdminRepository? adminOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppScope>()?.admin;
 
   /// The CV store, without listening; wrap readers in a ListenableBuilder.
   static CvStore? cvOf(BuildContext context) =>

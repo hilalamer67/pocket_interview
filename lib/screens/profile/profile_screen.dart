@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/routes/app_routes.dart';
 import '../../services/error_messages.dart';
 import '../../state/app_scope.dart';
 import '../../widgets/cv_card.dart';
@@ -111,6 +112,7 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
+          const _ManagerEntry(),
           Card(
             child: Column(
               children: [
@@ -197,4 +199,54 @@ class _NoChanges implements Listenable {
 
   @override
   void removeListener(VoidCallback listener) {}
+}
+
+/// F8-1: the way into the manager's screen, shown only to managers.
+class _ManagerEntry extends StatefulWidget {
+  const _ManagerEntry();
+
+  @override
+  State<_ManagerEntry> createState() => _ManagerEntryState();
+}
+
+class _ManagerEntryState extends State<_ManagerEntry> {
+  bool _isManager = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final admin = AppScope.adminOf(context);
+    if (admin == null) return;
+    try {
+      final isManager = await admin.isManager();
+      if (mounted && isManager != _isManager) {
+        setState(() => _isManager = isManager);
+      }
+    } catch (error) {
+      // Not knowing means not showing the entry; the user loses nothing.
+      debugPrint('Could not check the manager role: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isManager) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        child: ListTile(
+          key: const Key('managerEntry'),
+          leading: const Icon(Icons.admin_panel_settings_outlined),
+          title: const Text('ממשק ניהול'),
+          subtitle: const Text('מאגר שאלות, הודעה למשתמשים ונתוני שימוש'),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => Navigator.pushNamed(context, AppRoutes.admin),
+        ),
+      ),
+    );
+  }
 }

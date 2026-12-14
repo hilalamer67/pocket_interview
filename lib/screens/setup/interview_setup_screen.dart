@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
 import '../../models/interview_settings.dart';
+import '../../services/admin_service.dart';
 import '../../services/ai_engines.dart';
 import '../../services/error_messages.dart';
 import '../../services/question_generator.dart';
@@ -26,8 +27,15 @@ class InterviewSetupScreen extends StatefulWidget {
 
 class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   final _adController = TextEditingController();
-  late final QuestionGenerator _generator =
-      widget.generator ?? AiEngines.questionGenerator();
+  late final QuestionGenerator _generator = _withBank(
+    widget.generator ?? AiEngines.questionGenerator(),
+  );
+
+  /// F8-5: the managers' questions join the interview, when there are any.
+  QuestionGenerator _withBank(QuestionGenerator generator) {
+    final bank = AppScope.adminOf(context);
+    return bank == null ? generator : BankQuestionGenerator(generator, bank);
+  }
 
   InterviewType _type = InterviewType.mixed;
   int _questionCount = InterviewSettings.defaultQuestionCount;

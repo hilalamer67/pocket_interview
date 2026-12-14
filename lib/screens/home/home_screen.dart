@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routes/app_routes.dart';
+import '../../services/admin_service.dart';
 import '../../state/app_scope.dart';
 import '../../widgets/interview_tile.dart';
+import '../../widgets/notice_banner.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/responsive_body.dart';
 
@@ -21,6 +23,7 @@ class HomeScreen extends StatelessWidget {
         onPressed: () => Navigator.pushNamed(context, AppRoutes.setup),
       ),
       children: [
+        const _AppNotice(),
         Text('שלום! 👋', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 8),
         Text(
@@ -47,6 +50,49 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// F8-6: the managers' notice to all users, when one is switched on.
+class _AppNotice extends StatefulWidget {
+  const _AppNotice();
+
+  @override
+  State<_AppNotice> createState() => _AppNoticeState();
+}
+
+class _AppNoticeState extends State<_AppNotice> {
+  AppNotice? _notice;
+  bool _asked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) return;
+    _asked = true;
+    _load();
+  }
+
+  Future<void> _load() async {
+    final admin = AppScope.adminOf(context);
+    if (admin == null) return;
+    try {
+      final notice = await admin.notice();
+      if (mounted) setState(() => _notice = notice);
+    } catch (error) {
+      // The notice is extra information; without it home works as usual.
+      debugPrint('App notice not loaded: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notice = _notice;
+    if (notice == null || !notice.isVisible) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: NoticeBanner(key: const Key('appNotice'), message: notice.message),
     );
   }
 }

@@ -20,4 +20,7 @@ abstract final class AppRoutes {
 
   /// S6 – interview summary.
   static const summary = '/interview/summary';
+
+  /// S9 – the content manager's screen (feature 8), for managers only.
+  static const admin = '/admin';
 }

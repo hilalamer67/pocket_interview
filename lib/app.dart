@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/routes/app_routes.dart';
 import 'core/theme/app_theme.dart';
+import 'screens/admin/admin_screen.dart';
 import 'screens/feedback/feedback_screen.dart';
 import 'screens/interview/interview_screen.dart';
 import 'screens/setup/interview_setup_screen.dart';
@@ -9,6 +10,7 @@ import 'screens/shell/home_shell.dart';
 import 'screens/summary/summary_screen.dart';
 import 'screens/welcome/new_password_dialog.dart';
 import 'screens/welcome/welcome_screen.dart';
+import 'services/admin_service.dart';
 import 'services/ai_client.dart';
 import 'services/auth_service.dart';
 import 'services/cloud_interview_repository.dart';
@@ -27,6 +29,7 @@ class PocketInterviewApp extends StatefulWidget {
     this.repositoryFor,
     this.cvRepositoryFor,
     this.cvReader,
+    this.admin,
   });
 
   /// Injected in tests; the app signs in with Supabase (feature 6).
@@ -41,6 +44,10 @@ class PocketInterviewApp extends StatefulWidget {
   final CvRepository Function(AppUser user)? cvRepositoryFor;
   final CvReader? cvReader;
 
+  /// The content manager's data (feature 8). Injected in tests; the app
+  /// uses Supabase.
+  final AdminRepository? admin;
+
   @override
   State<PocketInterviewApp> createState() => _PocketInterviewAppState();
 }
@@ -53,6 +60,12 @@ class _PocketInterviewAppState extends State<PocketInterviewApp> {
   );
 
   final CvStore _cv = CvStore();
+
+  late final AdminRepository _admin =
+      widget.admin ??
+      (SupabaseAiClient.isAvailable
+          ? SupabaseAdminRepository()
+          : InMemoryAdminRepository());
 
   late final Session _session = Session(
     cv: _cv,
@@ -122,6 +135,7 @@ class _PocketInterviewAppState extends State<PocketInterviewApp> {
       history: _history,
       session: _session,
       cv: _cv,
+      admin: _admin,
       child: _app(),
     );
   }
@@ -145,6 +159,7 @@ class _PocketInterviewAppState extends State<PocketInterviewApp> {
         AppRoutes.interview: (context) => const InterviewScreen(),
         AppRoutes.feedback: (context) => const FeedbackScreen(),
         AppRoutes.summary: (context) => const SummaryScreen(),
+        AppRoutes.admin: (context) => const AdminScreen(),
       },
     );
   }
